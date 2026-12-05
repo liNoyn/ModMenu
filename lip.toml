@@ -1,0 +1,26 @@
+format = 4
+id = "github.com/liNoyn/ModMenu"
+version = "0.2.0"
+
+[info]
+name = "ModMenu"
+description = "An in-game mod list for Minecraft Bedrock: browse, search, enable, disable, configure and update-check your mods from the pause menu."
+tags = ["utility"]
+logo = "https://raw.githubusercontent.com/liNoyn/ModMenu/main/assets/icon.png"
+
+# ModMenu loads through PreLoader and also runs without LeviLamina; the dependency
+# makes launchers install it with LeviLamina, which LeviMC lists mods against.
+# LeviLamina 26.60.7 and later ship the client build in the "" variant.
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/ModMenu/config/"]
+purge = ["mods/ModMenu/cache/", "mods/ModMenu/logs/"]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = ">26.60.6 <26.61.0"
+
+# The mcmod archive has manifest.json at its root; lip places it in mods/ModMenu/.
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://github.com/liNoyn/ModMenu/releases/download/v{{version}}/ModMenu-{{version}}-mcmod.zip"]

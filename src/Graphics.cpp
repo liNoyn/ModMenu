@@ -12,19 +12,40 @@
 #include <imgui_impl_win32.h>
 #include <algorithm>
 #include <cmath>
+#include <imm.h>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
 namespace be::graphics {
 namespace {
-// Japanese plus punctuation, arrows and shapes used by the menu.
+// Japanese plus punctuation, arrows and shapes used by the menu. Characters
+// met later (mod names, READMEs, typed text) are added by noteText().
+std::vector<ImWchar> extraChars;
+std::vector<bool> requestedGlyphs(0x10000), knownGlyphs;
+bool glyphsDirty{};
+ULONGLONG lastGlyphBuild{};
 ImWchar const* glyphRanges(ImGuiIO& io) {
     static ImVector<ImWchar> ranges;
-    if(ranges.empty()) {
+    static std::size_t built=std::size_t(-1);
+    if(built!=extraChars.size()) {
+        ranges.clear();
         ImFontGlyphRangesBuilder builder;builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
         builder.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
         builder.AddText(i18n::glyphText().c_str());
-        static ImWchar const extra[]={0x2000,0x206F,0x2190,0x21FF,0x25A0,0x25FF,0};
-        builder.AddRanges(extra);builder.BuildRanges(&ranges);
+        static ImWchar const extra[]={0x2000,0x206F,0x2190,0x21FF,0x2500,0x257F,0x25A0,0x25FF,0};
+        builder.AddRanges(extra);
+        for(auto c:extraChars)builder.AddChar(c);
+        builder.BuildRanges(&ranges);built=extraChars.size();
+    }
+    return ranges.Data;
+}
+// Only the characters added at run time, for the fallback fonts.
+ImWchar const* extraRanges() {
+    static ImVector<ImWchar> ranges;
+    static std::size_t built=std::size_t(-1);
+    if(built!=extraChars.size()) {
+        ranges.clear();ImFontGlyphRangesBuilder builder;
+        for(auto c:extraChars)builder.AddChar(c);
+        builder.BuildRanges(&ranges);built=extraChars.size();
     }
     return ranges.Data;
 }
@@ -39,6 +60,33 @@ HWND window{};WNDPROC previousProcedure{};
 std::atomic<int> fallbackKey{};
 bool backend{}, using12{};
 std::map<fs::path,ID3D11ShaderResourceView*> pictures;
+// IME: the game turns the input method off for its window outside its own
+// text boxes. While a menu text field is focused it is turned back on, and
+// composition messages go to Windows instead of the game.
+std::atomic<bool> wantIme{};
+std::atomic<int> imeX{},imeY{},imeHeight{};
+bool imeActive{},imeWasOff{};
+void syncIme(HWND hwnd) {
+    bool want=wantIme.load() && ui::isOpen();
+    if(want==imeActive)return;
+    if(want) {
+        HIMC context=ImmGetContext(hwnd);imeWasOff=context==nullptr;
+        if(context)ImmReleaseContext(hwnd,context);
+        if(imeWasOff)ImmAssociateContextEx(hwnd,nullptr,IACE_DEFAULT);
+    } else if(imeWasOff)ImmAssociateContext(hwnd,nullptr);
+    imeActive=want;
+}
+void placeIme(HWND hwnd) {
+    HIMC context=ImmGetContext(hwnd);if(!context)return;
+    POINT at{imeX.load(),imeY.load()};
+    COMPOSITIONFORM composition{CFS_FORCE_POSITION,at,{}};ImmSetCompositionWindow(context,&composition);
+    CANDIDATEFORM candidate{0,CFS_EXCLUDE,at,{at.x,at.y,at.x+1,at.y+imeHeight.load()}};ImmSetCandidateWindow(context,&candidate);
+    ImmReleaseContext(hwnd,context);
+}
+void setImeData(ImGuiContext*,ImGuiViewport*,ImGuiPlatformImeData* data) {
+    imeX=int(data->InputPos.x);imeY=int(data->InputPos.y);imeHeight=int(data->InputLineHeight);
+    wantIme=data->WantVisible;
+}
 using Present=HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*,UINT,UINT);
 using Present1=HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*,UINT,UINT,DXGI_PRESENT_PARAMETERS const*);
 using Resize=HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
@@ -56,6 +104,7 @@ void clearDevice() {
     release(bridge);release(context);release(device);activeChain=nullptr;
 }
 LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
+    syncIme(hwnd);
     if(fallbackKey && w==WPARAM(fallbackKey.load()) && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && native::needsFallback()) {
         if(!(l&(1ll<<30)))ui::toggle();return 0;
     }
@@ -89,6 +138,14 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     if(msg==WM_SYSKEYDOWN && w==VK_F4)return CallWindowProcW(previousProcedure,hwnd,msg,w,l);
     if(paired && forward)return CallWindowProcW(previousProcedure,hwnd,msg,w,l);
     if(paired)return 0;
+    if(blocked && msg>=WM_IME_SETCONTEXT && msg<=WM_IME_KEYUP) {
+        if(msg==WM_IME_STARTCOMPOSITION || msg==WM_IME_COMPOSITION)placeIme(hwnd);
+        return DefWindowProcW(hwnd,msg,w,l);
+    }
+    if(blocked && (msg==WM_IME_STARTCOMPOSITION || msg==WM_IME_ENDCOMPOSITION || msg==WM_IME_COMPOSITION)) {
+        if(msg!=WM_IME_ENDCOMPOSITION)placeIme(hwnd);
+        return DefWindowProcW(hwnd,msg,w,l);
+    }
     if(blocked) {
         if(msg==WM_SETCURSOR){SetCursor(LoadCursorW(nullptr,IDC_ARROW));return TRUE;}
         if(msg==WM_INPUT)return DefWindowProcW(hwnd,msg,w,l);
@@ -108,6 +165,7 @@ void bindWindow(HWND target) {
     }
     window=target;previousProcedure=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(procedure)));
     ImGui_ImplWin32_Init(window);
+    ImGui::GetPlatformIO().Platform_SetImeDataFn=setImeData;
 }
 bool initialize(IDXGISwapChain* chain) {
     if(activeChain && activeChain!=chain)clearDevice();
@@ -174,24 +232,36 @@ void frame(IDXGISwapChain* chain) {
     RECT client{};GetClientRect(window,&client);
     int pixels=int(std::round(18.f*ui::fontScale(float(client.bottom-client.top))));
     static int fontPixels{};
+    if(glyphsDirty && GetTickCount64()-lastGlyphBuild>250)fontPixels=-1;
     if(fontPixels!=pixels) {
         ImGui_ImplDX11_InvalidateDeviceObjects();
         auto& io=ImGui::GetIO();io.Fonts->Clear();
         wchar_t system[MAX_PATH]{};GetWindowsDirectoryW(system,MAX_PATH);
         auto folder=fs::path(system)/L"Fonts";
+        auto add=[&](wchar_t const* file,float size,ImFontConfig& options,ImWchar const* ranges) {
+            if(!fs::is_regular_file(folder/file))return false;
+            auto path=utf8((folder/file).wstring());
+            return io.Fonts->AddFontFromFileTTF(path.c_str(),size,&options,ranges)!=nullptr;
+        };
         for(int role:{0,1,2}) {
             ImFontConfig options;options.OversampleH=3;options.OversampleV=2;options.PixelSnapH=false;
             float size=float(role==1?std::round(pixels*1.42f):pixels);
-            auto latin=utf8((folder/(role?L"segoeuib.ttf":L"segoeui.ttf")).wstring());
-            auto loaded=io.Fonts->AddFontFromFileTTF(latin.c_str(),size,&options);
-            options.MergeMode=loaded!=nullptr;
-            auto japanese=utf8((folder/L"meiryo.ttc").wstring());
-            if(!io.Fonts->AddFontFromFileTTF(japanese.c_str(),size,&options,glyphRanges(io)) && !loaded)io.Fonts->AddFontDefault();
+            auto loaded=add(role?L"segoeuib.ttf":L"segoeui.ttf",size,options,nullptr);
+            options.MergeMode=loaded;
+            if(!add(L"meiryo.ttc",size,options,glyphRanges(io)) && !loaded)io.Fonts->AddFontDefault();
             options.MergeMode=true;
-            auto chinese=utf8((folder/L"msyh.ttc").wstring());
-            if(fs::is_regular_file(folder/L"msyh.ttc"))io.Fonts->AddFontFromFileTTF(chinese.c_str(),size,&options,glyphRanges(io));
+            add(L"msyh.ttc",size,options,glyphRanges(io));
+            // Fallbacks for characters the Japanese and Chinese fonts lack
+            // (Hangul, Traditional-only Hanzi, symbols).
+            if(!extraChars.empty()) {
+                options.OversampleH=2;options.OversampleV=1;
+                for(auto file:{L"msjh.ttc",L"malgun.ttf",L"seguisym.ttf",L"Nirmala.ttc",L"ebrima.ttf"})add(file,size,options,extraRanges());
+            }
         }
         io.Fonts->Build();fontPixels=pixels;
+        knownGlyphs.assign(0x10000,false);
+        if(!io.Fonts->Fonts.empty())for(unsigned c=0;c<0x10000;++c)knownGlyphs[c]=io.Fonts->Fonts[0]->FindGlyphNoFallback(ImWchar(c))!=nullptr;
+        glyphsDirty=false;lastGlyphBuild=GetTickCount64();
     }
     ImGui_ImplDX11_NewFrame();
     // Win32 already displays the native pointer. Drawing an additional
@@ -240,6 +310,27 @@ void STDMETHODCALLTYPE execute(ID3D12CommandQueue* queue,UINT count,ID3D12Comman
 BOOL WINAPI cursor(int x,int y){return ui::blocksInput()?TRUE:originalSetCursor(x,y);}
 BOOL WINAPI clip(RECT const* rect){return originalClip(ui::blocksInput()?nullptr:rect);}
 LRESULT CALLBACK dummyProcedure(HWND hwnd,UINT msg,WPARAM w,LPARAM l){return DefWindowProcW(hwnd,msg,w,l);}
+}
+void forget(fs::path const& path) {
+    std::lock_guard lock(drawing);
+    if(auto it=pictures.find(path);it!=pictures.end()){release(it->second);pictures.erase(it);}
+}
+void noteText(std::string_view text) {
+    if(knownGlyphs.empty())return;
+    auto const* p=reinterpret_cast<unsigned char const*>(text.data());auto const* end=p+text.size();
+    while(p<end) {
+        unsigned c=*p;
+        if(c<0x80){++p;continue;}
+        int length=c>=0xF0?4:c>=0xE0?3:c>=0xC0?2:1;
+        if(end-p<length)break;
+        if(length==2)c=((c&0x1F)<<6)|(p[1]&0x3F);
+        else if(length==3)c=((c&0x0F)<<12)|((p[1]&0x3F)<<6)|(p[2]&0x3F);
+        else c=0x10000;  // outside the 16-bit glyph table
+        p+=length;
+        if(c<0x10000 && c>=0x20 && !knownGlyphs[c] && !requestedGlyphs[c]) {
+            requestedGlyphs[c]=true;extraChars.push_back(ImWchar(c));glyphsDirty=true;
+        }
+    }
 }
 void* image(fs::path const& path) {
     if(!device || path.empty())return nullptr;

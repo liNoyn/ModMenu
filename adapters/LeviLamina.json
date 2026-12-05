@@ -1,0 +1,488 @@
+{
+  "$comment": "Bundled with ModMenu. Labels for LeviLamina's own config; LeviLamina itself has no modmenu.json.",
+  "description": {
+    "ja_JP": "Minecraft Bedrock 向けの MOD ローダー兼ライブラリです。",
+    "en_US": "Mod loader and library for Minecraft Bedrock.",
+    "zh_CN": "Minecraft 基岩版的模组加载器与库。"
+  },
+  "badges": [
+    "library"
+  ],
+  "links": {
+    "source": "https://github.com/LiteLDev/LeviLamina",
+    "website": "https://levimc.org"
+  },
+  "config": {
+    "files": [
+      {
+        "path": "config/Config.json",
+        "title": {
+          "ja_JP": "LeviLamina の設定",
+          "en_US": "LeviLamina settings",
+          "zh_CN": "LeviLamina 设置"
+        },
+        "hidden": [
+          "version"
+        ],
+        "restartRequired": true,
+        "sections": [
+          {
+            "title": {
+              "ja_JP": "全般",
+              "en_US": "General",
+              "zh_CN": "常规"
+            },
+            "options": [
+              {
+                "key": "language",
+                "label": {
+                  "ja_JP": "言語",
+                  "en_US": "Language",
+                  "zh_CN": "语言"
+                },
+                "description": {
+                  "ja_JP": "system でゲームの言語に合わせます。",
+                  "en_US": "\"system\" follows the game language.",
+                  "zh_CN": "system 表示跟随游戏语言。"
+                }
+              }
+            ]
+          },
+          {
+            "title": {
+              "ja_JP": "コマンド",
+              "en_US": "Commands",
+              "zh_CN": "命令"
+            },
+            "options": [
+              {
+                "key": "modules.command.tpdimCommand.enabled",
+                "label": {
+                  "ja_JP": "/tpdim",
+                  "en_US": "/tpdim",
+                  "zh_CN": "/tpdim"
+                }
+              },
+              {
+                "key": "modules.command.tpdimCommand.permission",
+                "label": {
+                  "ja_JP": "/tpdimの権限",
+                  "en_US": "/tpdim permission",
+                  "zh_CN": "/tpdim权限"
+                },
+                "choices": [
+                  {
+                    "value": "Any",
+                    "label": {
+                      "ja_JP": "全員",
+                      "en_US": "Everyone",
+                      "zh_CN": "所有人"
+                    }
+                  },
+                  {
+                    "value": "GameDirectors",
+                    "label": {
+                      "ja_JP": "ゲーム管理者",
+                      "en_US": "Game directors",
+                      "zh_CN": "游戏管理员"
+                    }
+                  },
+                  {
+                    "value": "Admin",
+                    "label": {
+                      "ja_JP": "管理者",
+                      "en_US": "Admins",
+                      "zh_CN": "管理员"
+                    }
+                  },
+                  {
+                    "value": "Host",
+                    "label": {
+                      "ja_JP": "ホスト",
+                      "en_US": "Host",
+                      "zh_CN": "主机"
+                    }
+                  },
+                  {
+                    "value": "Owner",
+                    "label": {
+                      "ja_JP": "オーナー",
+                      "en_US": "Owner",
+                      "zh_CN": "所有者"
+                    }
+                  }
+                ]
+              },
+              {
+                "key": "modules.command.versionCommand.enabled",
+                "label": {
+                  "ja_JP": "/version",
+                  "en_US": "/version",
+                  "zh_CN": "/version"
+                }
+              },
+              {
+                "key": "modules.command.versionCommand.permission",
+                "label": {
+                  "ja_JP": "/versionの権限",
+                  "en_US": "/version permission",
+                  "zh_CN": "/version权限"
+                },
+                "choices": [
+                  {
+                    "value": "Any",
+                    "label": {
+                      "ja_JP": "全員",
+                      "en_US": "Everyone",
+                      "zh_CN": "所有人"
+                    }
+                  },
+                  {
+                    "value": "GameDirectors",
+                    "label": {
+                      "ja_JP": "ゲーム管理者",
+                      "en_US": "Game directors",
+                      "zh_CN": "游戏管理员"
+                    }
+                  },
+                  {
+                    "value": "Admin",
+                    "label": {
+                      "ja_JP": "管理者",
+                      "en_US": "Admins",
+                      "zh_CN": "管理员"
+                    }
+                  },
+                  {
+                    "value": "Host",
+                    "label": {
+                      "ja_JP": "ホスト",
+                      "en_US": "Host",
+                      "zh_CN": "主机"
+                    }
+                  },
+                  {
+                    "value": "Owner",
+                    "label": {
+                      "ja_JP": "オーナー",
+                      "en_US": "Owner",
+                      "zh_CN": "所有者"
+                    }
+                  }
+                ]
+              },
+              {
+                "key": "modules.command.modManageCommand.enabled",
+                "label": {
+                  "ja_JP": "MOD管理コマンド",
+                  "en_US": "Mod management command",
+                  "zh_CN": "模组管理命令"
+                }
+              },
+              {
+                "key": "modules.command.modManageCommand.permission",
+                "label": {
+                  "ja_JP": "MOD管理コマンドの権限",
+                  "en_US": "Mod management command permission",
+                  "zh_CN": "模组管理命令权限"
+                },
+                "choices": [
+                  {
+                    "value": "Any",
+                    "label": {
+                      "ja_JP": "全員",
+                      "en_US": "Everyone",
+                      "zh_CN": "所有人"
+                    }
+                  },
+                  {
+                    "value": "GameDirectors",
+                    "label": {
+                      "ja_JP": "ゲーム管理者",
+                      "en_US": "Game directors",
+                      "zh_CN": "游戏管理员"
+                    }
+                  },
+                  {
+                    "value": "Admin",
+                    "label": {
+                      "ja_JP": "管理者",
+                      "en_US": "Admins",
+                      "zh_CN": "管理员"
+                    }
+                  },
+                  {
+                    "value": "Host",
+                    "label": {
+                      "ja_JP": "ホスト",
+                      "en_US": "Host",
+                      "zh_CN": "主机"
+                    }
+                  },
+                  {
+                    "value": "Owner",
+                    "label": {
+                      "ja_JP": "オーナー",
+                      "en_US": "Owner",
+                      "zh_CN": "所有者"
+                    }
+                  }
+                ]
+              },
+              {
+                "key": "modules.command.crashCommand.enabled",
+                "label": {
+                  "ja_JP": "/crash",
+                  "en_US": "/crash",
+                  "zh_CN": "/crash"
+                }
+              },
+              {
+                "key": "modules.command.crashCommand.permission",
+                "label": {
+                  "ja_JP": "/crashの権限",
+                  "en_US": "/crash permission",
+                  "zh_CN": "/crash权限"
+                },
+                "choices": [
+                  {
+                    "value": "Any",
+                    "label": {
+                      "ja_JP": "全員",
+                      "en_US": "Everyone",
+                      "zh_CN": "所有人"
+                    }
+                  },
+                  {
+                    "value": "GameDirectors",
+                    "label": {
+                      "ja_JP": "ゲーム管理者",
+                      "en_US": "Game directors",
+                      "zh_CN": "游戏管理员"
+                    }
+                  },
+                  {
+                    "value": "Admin",
+                    "label": {
+                      "ja_JP": "管理者",
+                      "en_US": "Admins",
+                      "zh_CN": "管理员"
+                    }
+                  },
+                  {
+                    "value": "Host",
+                    "label": {
+                      "ja_JP": "ホスト",
+                      "en_US": "Host",
+                      "zh_CN": "主机"
+                    }
+                  },
+                  {
+                    "value": "Owner",
+                    "label": {
+                      "ja_JP": "オーナー",
+                      "en_US": "Owner",
+                      "zh_CN": "所有者"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": {
+              "ja_JP": "クラッシュログ",
+              "en_US": "Crash logger",
+              "zh_CN": "崩溃日志"
+            },
+            "options": [
+              {
+                "key": "modules.crashLogger.enabled",
+                "label": {
+                  "ja_JP": "クラッシュログを記録",
+                  "en_US": "Record crash logs",
+                  "zh_CN": "记录崩溃日志"
+                }
+              },
+              {
+                "key": "modules.crashLogger.builtin",
+                "label": {
+                  "ja_JP": "内蔵ロガーを使う",
+                  "en_US": "Use the built-in logger",
+                  "zh_CN": "使用内置记录器"
+                }
+              },
+              {
+                "key": "modules.crashLogger.uploadToSentry",
+                "label": {
+                  "ja_JP": "Sentry に送信",
+                  "en_US": "Upload to Sentry",
+                  "zh_CN": "上传到 Sentry"
+                }
+              }
+            ]
+          },
+          {
+            "title": {
+              "ja_JP": "ログファイル",
+              "en_US": "Log files",
+              "zh_CN": "日志文件"
+            },
+            "options": [
+              {
+                "key": "logRotate.rotateOnOpen",
+                "label": {
+                  "ja_JP": "起動ごとに新しいファイル",
+                  "en_US": "New file on each start",
+                  "zh_CN": "每次启动新建文件"
+                }
+              },
+              {
+                "key": "logRotate.interval",
+                "label": {
+                  "ja_JP": "切り替え間隔",
+                  "en_US": "Rotation interval",
+                  "zh_CN": "轮换间隔"
+                }
+              },
+              {
+                "key": "logRotate.compress",
+                "label": {
+                  "ja_JP": "古いログを圧縮",
+                  "en_US": "Compress old logs",
+                  "zh_CN": "压缩旧日志"
+                }
+              },
+              {
+                "key": "logRotate.keepUncompressed",
+                "label": {
+                  "ja_JP": "圧縮しない件数",
+                  "en_US": "Keep uncompressed",
+                  "zh_CN": "保留未压缩数量"
+                },
+                "min": 0,
+                "max": 60
+              },
+              {
+                "key": "logRotate.cleanup",
+                "label": {
+                  "ja_JP": "古いログを削除",
+                  "en_US": "Delete old logs",
+                  "zh_CN": "删除旧日志"
+                }
+              },
+              {
+                "key": "logRotate.maxAgeDays",
+                "label": {
+                  "ja_JP": "保存日数",
+                  "en_US": "Days to keep",
+                  "zh_CN": "保留天数"
+                },
+                "min": 1,
+                "max": 365
+              },
+              {
+                "key": "logRotate.maxFiles",
+                "label": {
+                  "ja_JP": "最大ファイル数",
+                  "en_US": "Max files",
+                  "zh_CN": "最大文件数"
+                }
+              },
+              {
+                "key": "logRotate.maxFileSize",
+                "label": {
+                  "ja_JP": "1ファイルの最大バイト数",
+                  "en_US": "Max bytes per file",
+                  "zh_CN": "单个文件最大字节数"
+                }
+              },
+              {
+                "key": "logRotate.totalSizeCap",
+                "label": {
+                  "ja_JP": "合計の上限バイト数",
+                  "en_US": "Total size cap (bytes)",
+                  "zh_CN": "总大小上限（字节）"
+                }
+              }
+            ]
+          },
+          {
+            "title": {
+              "ja_JP": "動作",
+              "en_US": "Behavior",
+              "zh_CN": "行为"
+            },
+            "options": [
+              {
+                "key": "targeted.showOutputWindow",
+                "label": {
+                  "ja_JP": "出力ウィンドウを表示",
+                  "en_US": "Show output window",
+                  "zh_CN": "显示输出窗口"
+                }
+              },
+              {
+                "key": "targeted.forceEnableCheatCommands",
+                "label": {
+                  "ja_JP": "チートコマンドを常に許可",
+                  "en_US": "Always allow cheat commands",
+                  "zh_CN": "始终允许作弊命令"
+                }
+              },
+              {
+                "key": "targeted.playerInfo.alwaysLaunch",
+                "label": {
+                  "ja_JP": "プレイヤー情報を常に読み込む",
+                  "en_US": "Always load player info",
+                  "zh_CN": "始终加载玩家信息"
+                }
+              },
+              {
+                "key": "modules.disableAutoCompactionLog",
+                "label": {
+                  "ja_JP": "自動圧縮のログを出さない",
+                  "en_US": "Hide auto-compaction log",
+                  "zh_CN": "隐藏自动压缩日志"
+                }
+              }
+            ]
+          },
+          {
+            "title": {
+              "ja_JP": "脆弱性対策",
+              "en_US": "Vulnerability fixes",
+              "zh_CN": "漏洞修复"
+            },
+            "options": [
+              {
+                "key": "targeted.vulnerabilityFixes.enable",
+                "label": {
+                  "ja_JP": "有効",
+                  "en_US": "Enabled",
+                  "zh_CN": "启用"
+                }
+              },
+              {
+                "key": "targeted.vulnerabilityFixes.subChunkRequest",
+                "label": {
+                  "ja_JP": "サブチャンク要求",
+                  "en_US": "Sub-chunk requests",
+                  "zh_CN": "子区块请求"
+                }
+              },
+              {
+                "key": "targeted.vulnerabilityFixes.simulatedPlayerChunkLoading",
+                "label": {
+                  "ja_JP": "疑似プレイヤーのチャンク読み込み",
+                  "en_US": "Simulated player chunk loading",
+                  "zh_CN": "模拟玩家区块加载"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

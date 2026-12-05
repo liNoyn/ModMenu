@@ -4,7 +4,7 @@
 
 An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina players.
 
-**Version 0.1.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
+**Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
 ## Preview
 
@@ -16,11 +16,14 @@ The English mod list shows only ModMenu and LeviLamina, rendered by `tests/Previ
 
 - Open the mod list using **Mods** on the main menu or pause menu. Lists both `native` and `preload-native` mods.
 - Search names, authors, badges, and optionally descriptions. Sort by name or prioritize updates; filter libraries, disabled mods, and unloaded mods.
-- View icons, versions, authors, descriptions, links, licenses, load state, folders, and GitHub README files.
+- View icons, versions, authors, descriptions, links, licenses, load state, folders, and README files rendered from Markdown (headings, lists, tables, code, links).
 - Enable or disable mods by renaming `manifest.json` / `manifest.json.close`. Changes apply **after restarting the game** and can be reverted from the pending changes list.
-- Edit existing JSON settings using a `modmenu.json` descriptor or the generic configuration editor. Open settings with the Config button, Enter, or a double-click.
-- Check GitHub Releases individually or for all mods, and open download pages. Updates are not automatically downloaded or installed.
-- Fill missing icons, descriptions, licenses, and links from the [LeviMC mod catalogue](https://levimc.org/mods/), and fetch repository README files.
+- Edit JSON settings with sections, labels, sliders and choices from a `modmenu.json` descriptor, or with the generic editor. Open settings with the Config button, Enter, or a double-click.
+- Mods can instead register their own settings screen through the C API, or point the Config button at their own menu (opened by its hotkey or by an API callback).
+- Command buttons type a mod's chat commands for you. Commands that mods register with LeviLamina are picked up automatically.
+- Check updates individually or for all mods from LeviMC (lip), GitHub Releases, CurseForge, or a JSON URL, optionally limited to the same minor version line. Updates are never downloaded or installed automatically.
+- Fill missing icons, descriptions, authors, licenses, links and READMEs from the [LeviMC mod catalogue](https://levimc.org/mods/). SVG and WebP artwork is converted for display. LeviLamina shows its official leaf on an opaque background.
+- Japanese, Chinese and other IME input works in text fields; glyphs missing from the font are added as they appear.
 - Review missing or disabled dependencies. Open a mod's `logs` folder when one exists.
 - Use Up/Down to select a mod, **Enter** for settings, **Ctrl+F** to search, and **Esc** to go back.
 
@@ -28,12 +31,15 @@ There is no default global toggle key. An optional fallback key is available onl
 
 ## Installation
 
-Exit the game and place the release ZIP's `ModMenu` directory inside the target version's `mods/` directory:
+With lip: `lip install github.com/liNoyn/ModMenu`. By hand: exit the game and place the release ZIP's `ModMenu` directory inside the target version's `mods/` directory:
 
 ```text
 <game directory>/mods/ModMenu/
 ├── ModMenu.dll
 ├── manifest.json
+├── ModMenuApi.h
+├── adapters/
+│   └── LeviLamina.json
 ├── assets/
 │   └── icon.png
 └── THIRD_PARTY_NOTICES.txt
@@ -55,94 +61,112 @@ Auto observes the game's language selection on the supported build. Until a sele
 
 ## Supporting ModMenu in your mod
 
-The Config button edits JSON configuration files:
+Everything below is optional: ModMenu lists every mod and fills gaps from LeviMC. The fields can go under `modmenu` in `manifest.json` or in a `modmenu.json` next to it (the same keys as ModMenuBE, so one file serves both menus).
 
-| What the mod provides | Config behavior |
+| What the mod provides | Config button |
 | --- | --- |
-| `config.files` in `modmenu.json` | Edit the specified JSON files |
-| No descriptor | Search `config/` and root-level `config.json` / `settings.json` |
-| `"config": false` | Hide the Config button |
-| No editable JSON files | Hide Config; double-clicking shows an explanation |
+| A screen registered through the C API | Opens that screen inside ModMenu |
+| `setExternalScreen` in the C API | Closes ModMenu and calls your function |
+| `open.hotkey` | Closes ModMenu and presses your menu's key |
+| `config.files` | Edits the listed JSON files |
+| Nothing | Searches `config/` and root-level `config.json` / `settings.json` |
+| `"config": false` | Hidden |
 
-This version does not provide a C API for custom settings screens, simulate another mod's hotkey, or load community adapters.
-
-### 1. Manifest metadata
-
-Add optional display metadata under `modmenu` in `manifest.json`:
+### 1. Mod information
 
 ```json
 {
-  "name": "ExampleMod",
-  "entry": "ExampleMod.dll",
-  "version": "1.0.0",
-  "type": "native",
-  "author": "ExampleAuthor",
-  "description": "A description of this mod",
-  "modmenu": {
-    "displayName": "Example Mod",
-    "icon": "icon.png",
-    "license": "MIT",
-    "links": {
-      "source": "https://github.com/example/ExampleMod",
-      "issues": "https://github.com/example/ExampleMod/issues"
-    },
-    "update": { "github": "example/ExampleMod" }
-  }
+  "displayName": "Example Mod",
+  "description": { "en_US": "Shows a HUD.", "ja_JP": "HUDを表示します。" },
+  "icon": "icon.png",
+  "license": "MIT",
+  "authors": ["ExampleAuthor"],
+  "links": { "source": "https://github.com/example/ExampleMod", "issues": "https://github.com/example/ExampleMod/issues" },
+  "badges": ["client"],
+  "lip": "github.com/example/ExampleMod",
+  "update": { "lip": "github.com/example/ExampleMod", "sameMinor": false },
+  "open": { "hotkey": { "file": "config/config.json", "key": "menuKey", "default": "Alt+M" } },
+  "commands": ["example reload", { "command": "example info", "label": { "en_US": "Show info" } }]
 }
 ```
 
 | Field | Purpose |
 | --- | --- |
-| `displayName` / `description` | Override the displayed name or description |
-| `icon` | Image path inside the mod directory |
-| `license` / `links` | License and external links |
-| `badges: ["library"]` | Treat the mod as a library |
-| `parent` | Display the parent mod name and indent the list entry |
-| `update.github` | GitHub update source in `owner/repository` form |
+| `displayName` / `description` | Shown name and description. Strings or language objects (`ja_JP`, `en_US`, `zh_CN`, ...) |
+| `icon` | Image inside the mod folder. Without it: `icon.png`, `assets/icon.png`, `pack_icon.png`, `logo.png`, then the LeviMC icon, then the owner's GitHub avatar |
+| `authors` / `contributors` / `license` / `links` | Details and links (`source`, `issues`, `website`, `documentation`, ...) |
+| `badges` | `library` (hidden unless libraries are shown), `deprecated`, `client` |
+| `parent` | Shows the mod under its parent |
+| `lip` | The mod's lip / LeviMC id, used for catalogue data and updates |
+| `update` | `false` (no checks), a URL string, or an object with one of `lip`, `github` (`owner/repo`), `curseforge` (project id), `url`; `sameMinor: true` only offers versions with the same major.minor |
+| `open.hotkey` | Your menu's key: a string such as `"Alt+M"`, `"Ctrl+Shift+F5"`, `"MouseSide1"`, or `{ "file", "key", "default" }` to read the binding from your config. `null` there means unbound |
+| `commands` | Chat command buttons (no leading slash). They are typed into the chat and sent; they work inside a world |
+| `config` | `false`, an array of files, or `{ "files": [...] }` (see below) |
 
-Without an explicit icon, ModMenu looks for `icon.png`, `assets/icon.png`, `pack_icon.png`, and `logo.png`. It then tries catalogue artwork, falling back to a letter icon. The update source is `update.github` or a GitHub repository in `links.source` / `links.sources`.
+Without `update`, ModMenu checks LeviMC first and then GitHub Releases from `links.source`. A URL source returns `{ "version": "1.2.0", "url": "https://..." }`, optionally with a `versions` array. CurseForge needs an API key in `curseforgeApiKey` of `config/menu.json` or the `CURSEFORGE_API_KEY` environment variable.
 
-### 2. Configuration descriptor
-
-Place `modmenu.json` in the mod directory. The target JSON file must already contain the keys and values you want to edit:
+### 2. Configuration files
 
 ```json
 {
   "config": {
     "files": [{
       "path": "config/options.json",
+      "title": { "en_US": "Options" },
+      "hidden": ["version"],
+      "listedOnly": false,
+      "restartRequired": false,
       "sections": [{
-        "options": [{
-          "key": "hud.enabled",
-          "label": { "ja_JP": "HUDを表示", "en_US": "Show HUD", "zh_CN": "显示 HUD" }
-        }, {
-          "key": "hud.opacity",
-          "label": "Opacity",
-          "description": "HUD opacity",
-          "min": 0,
-          "max": 1
-        }, {
-          "key": "language",
-          "label": "Language",
-          "choices": [
-            { "value": "ja_JP", "label": "日本語" },
-            { "value": "en_US", "label": "English" },
-            { "value": "zh_CN", "label": "简体中文" }
-          ]
-        }]
+        "title": { "en_US": "HUD", "ja_JP": "HUD" },
+        "options": [
+          { "key": "hud.enabled", "label": { "en_US": "Show HUD", "ja_JP": "HUDを表示" } },
+          { "key": "hud.opacity", "label": "Opacity", "min": 0, "max": 100, "step": 5, "format": "%d%%" },
+          { "key": "language", "choices": [{ "value": "ja_JP", "label": "日本語" }, { "value": "en_US", "label": "English" }] }
+        ]
       }]
     }]
   }
 }
 ```
 
-- `path` is relative to the mod directory. Files outside that directory cannot be edited.
-- `key` accepts dot-separated paths such as `hud.enabled`, or JSON Pointers such as `/hud/enabled`.
-- Booleans use an on/off control. Numbers use an input field, or a slider when `min` / `max` are present. Strings use a text field.
-- `choices` cycles through the listed values when clicked.
-- `label` / `description` accept strings or language objects. The selected UI language is preferred, then English and other available values. `readOnly: true` prevents editing.
-- `sections.options` supplies metadata for existing values. Custom ordering, section headings, `hidden`, `listedOnly`, `step`, and `format` are not supported.
-- Mod metadata can also be placed in `modmenu.json`. Existing array elements can be edited, but elements cannot be added or removed.
+- `path` is relative to the mod folder; files outside it are refused. `key` takes `hud.enabled` or a JSON Pointer `/hud/enabled`.
+- Sections appear in order. Keys you did not list go under "Other" unless `listedOnly` is `true`; `hidden` keys are never shown.
+- Booleans get an on/off button, numbers a slider when `min` / `max` are set (`step`, printf-style `format`), strings a text field, `choices` a cycling button (right-click goes back). `readOnly: true` locks a value.
+- `restartRequired: false` drops the "restart the game" note after saving. A `.bak` copy is written before each save.
+
+### 3. Adapters for mods you do not maintain
+
+ModMenu reads `mods/ModMenu/adapters/<manifest name>.json` (same keys as above) before the mod's own `modmenu.json`, which takes precedence. ModMenu ships one for LeviLamina's `config/Config.json`.
+
+### 4. C API
+
+For screens built from code, a mod looks ModMenu up at run time; nothing is linked, and the mod still loads without ModMenu. Copy [`include/ModMenuApi.h`](include/ModMenuApi.h) (also in the release ZIP):
+
+```c
+#include "ModMenuApi.h"
+
+static int  getEnabled(void* user)            { return settings.enabled; }
+static void setEnabled(void* user, int value) { settings.enabled = value; }
+static void save(void* user)                  { saveSettings(); }
+
+void registerWithModMenu(void) {
+    HMODULE menu = GetModuleHandleW(L"ModMenu.dll");
+    ModMenu_GetApiFn getApi = menu ? (ModMenu_GetApiFn)GetProcAddress(menu, "ModMenu_GetApi") : NULL;
+    ModMenuApi const* api = getApi ? getApi(2) : NULL;
+    if (!api) return;
+    api->beginScreen("ExampleMod", "Example Mod");
+    api->addCategory("ExampleMod", "general", "General");
+    api->addBool("ExampleMod", "enabled", "Enabled", NULL, getEnabled, setEnabled, NULL);
+    api->setOnSave("ExampleMod", save, NULL);
+    api->addCommand("ExampleMod", "example reload", "Reload", NULL);
+}
+```
+
+`mod` is the `name` in your manifest. The table has the same layout as ModMenuBE's API v2, so the same code works with either menu by changing the module name. Callbacks run on the render thread while the menu is open; a callback that crashes turns that screen off instead of crashing the game. `setMetadata` takes the JSON keys above, `openMenu` / `closeMenu` / `isMenuOpen` control the menu.
+
+### 5. Listing on LeviMC
+
+ModMenu reads [levimc.org/mods](https://levimc.org/mods/), which lip and LeviLauncher also use. Publishing your mod there with a `lip.toml` (logo, description, README) is enough for ModMenu to show it, even without any of the files above.
 
 ## If Mods buttons are unavailable
 
@@ -164,7 +188,7 @@ xmake build ModelTests
 powershell -File tools/package.ps1 -SkipBuild
 ```
 
-Runtime files appear in `dist/ModMenu`; release ZIPs and SHA-256 checksums are written to `artifacts/`. GitHub Actions also builds, tests, and packages Windows binaries.
+Runtime files appear in `dist/ModMenu`. `tools/package.py` (run by the script above) writes the release ZIP, the flat `mcmod` ZIP used by `lip.toml`, a source ZIP and SHA-256 checksums to `artifacts/`. GitHub Actions builds, tests and packages every push; pushing a `v*` tag also publishes a GitHub release with notes from `CHANGELOG.md`.
 
 ## Limits
 
@@ -173,6 +197,8 @@ Runtime files appear in `dist/ModMenu`; release ZIPs and SHA-256 checksums are w
 - Dependency checks verify names and enabled states, not version constraints.
 - Pending changes track enable/disable actions made during the current process. Undo does not overwrite externally modified manifests.
 - Catalogue, image, and README retrieval connects to LeviMC and GitHub and stores results in `cache/`.
+- Command buttons and the open-menu key send real keyboard input after the menu closes. Command buttons assume the default chat key (T).
+- Commands are detected from LeviLamina's command registry; commands registered another way only appear when the mod lists them.
 - Not every combination of mods, resource packs, multiplayer, and hardware has been tested.
 
 ## License

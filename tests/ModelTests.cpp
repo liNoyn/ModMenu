@@ -2,6 +2,7 @@
 #include "ModMenu/BridgeContracts.h"
 #include "ModMenu/InputOwnership.h"
 #include "ModMenu/I18n.h"
+#include "ModMenu/Keys.h"
 #include <array>
 #include <fstream>
 #include <iostream>
@@ -42,6 +43,8 @@ int main(int argc,char** argv) {
     put(root/L"Broken/manifest.json","{");
     put(root/L"outside.json",R"({"doNotEdit":true})");
     put(root/L"Alpha/assets/icon.png","icon path fixture");
+    put(root/L"Alpha/adapters/Beta.json",R"({"description":"from adapter","license":"MIT","badges":["client"]})");
+    put(root/L"Beta/modmenu.json",R"({"description":"from the mod"})");
     auto mods=scan(root,root/L"Alpha");
     check(mods.size()==3,"malformed manifests do not prevent catalog discovery");
     auto alpha=std::find_if(mods.begin(),mods.end(),[](auto const& m){return m.id=="Alpha";});
@@ -129,6 +132,8 @@ int main(int argc,char** argv) {
     std::string unchanged="keep";
     check(!native::InsertModsDefinition("{\"namespace\":\"start\",\"namespace\":\"start\"}",unchanged,"start") && unchanged=="keep","duplicate UI keys rejected without replacing original");
     check(!native::InsertModsDefinition("{\"namespace\":\"other\"}",unchanged,"start"),"unrelated UI rejected");
+    put(root/L"bom.json","\xEF\xBB\xBF{\"showLibraries\":true}");Preferences bom;bom.load(root/L"bom.json");check(bom.libraries,"preferences saved with a byte order mark still load");
+    Mod loc;i18n::select("en_US");applyMetadata(loc,Json::parse(R"({"description":{"ja_JP":"説明","en_US":"About"}})"));check(loc.description=="About","localized description picked for the display language");i18n::select("ja_JP");
     std::cout<<checks<<" checks / "<<failures<<" failures\n";
     std::cout<<"Version: "<<MODMENU_VERSION<<"\n";
     return failures?1:0;
