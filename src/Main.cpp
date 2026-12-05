@@ -1,4 +1,5 @@
 #include "ModMenu/App.h"
+#include "ModMenu/Api.h"
 #include "ModMenu/InputOwnership.h"
 #include <fstream>
 namespace be::log {
@@ -29,6 +30,7 @@ DWORD WINAPI start(void*) {
     be::log::info("ModMenu {}: independent implementation", MODMENU_VERSION);
     try {
         be::native::installMenuEntry();
+        be::api::watchLeviLaminaCommands();
         auto pl=GetModuleHandleW(L"PreLoader.dll");
         if(pl) {
             using Resolve=void*(*)(char const*);using Hook=int(*)(void*,void*,void**,int);

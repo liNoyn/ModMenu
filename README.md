@@ -4,7 +4,7 @@
 
 适用于 **Minecraft 基岩版 Windows GDK** 的游戏内模组管理菜单，供 [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina 玩家使用。
 
-**版本 0.1.0** · **作者：Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
+**版本 0.2.0** · **作者：Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
 ## 预览
 
@@ -16,11 +16,14 @@
 
 - 从主菜单或暂停菜单的 **Mods** 按钮打开，列出 `mods/` 下的 `native` 和 `preload-native` 模组。
 - 按名称、作者、标签搜索；可选搜索描述。支持名称排序、有更新的优先，以及库模组、已禁用和未加载模组筛选。
-- 显示图标、版本、作者、描述、链接、许可证、加载状态、文件夹和 GitHub README。
+- 显示图标、版本、作者、描述、链接、许可证、加载状态、文件夹和 README（标题、列表、表格、代码和链接按 Markdown 显示）。
 - 启用或禁用模组：在 `manifest.json` 和 `manifest.json.close` 之间重命名，**重启游戏后生效**。可在等待重启的更改列表中撤销。
-- 根据 `modmenu.json` 编辑已有 JSON 配置，也提供通用配置编辑器。点击设置按钮或双击模组即可打开。
-- 单独或批量检查 GitHub Releases 更新，并打开下载页面；不自动下载或安装。
-- 从 [LeviMC 模组目录](https://levimc.org/mods/)补充缺失的图标、描述、许可证和链接，并获取对应仓库的 README。
+- 按 `modmenu.json` 的分区、名称、滑块和候选值编辑 JSON 配置，也提供通用配置编辑器。点击设置按钮、Enter 或双击即可打开。
+- 模组也可以通过 C API 注册设置界面，或让设置按钮打开模组自己的菜单（快捷键或 API 回调）。
+- 命令按钮可代为输入聊天命令。在 LeviLamina 注册的命令会被自动识别。
+- 单独或批量从 LeviMC（lip）、GitHub Releases、CurseForge 或 JSON 地址检查更新，可限定在同一次版本线内；不自动下载或安装。
+- 从 [LeviMC 模组目录](https://levimc.org/mods/)补充缺失的图标、描述、作者、许可证、链接和 README。支持 SVG 和 WebP 图片，LeviLamina 显示带背景的官方叶子图标。
+- 文本框支持中文、日文等输入法；字体中缺少的字符会在显示时补充。
 - 显示前置模组缺失或已禁用的状态。存在 `logs` 文件夹时，可从详情打开。
 - 上下方向键选择、**Enter** 打开设置、**Ctrl+F** 搜索、**Esc** 返回。
 
@@ -41,12 +44,15 @@
 
 ## 安装
 
-关闭游戏，将发布 ZIP 内的 `ModMenu` 文件夹放入对应版本的 `mods/`：
+使用 lip：`lip install github.com/liNoyn/ModMenu`。手动安装：关闭游戏，将发布 ZIP 内的 `ModMenu` 文件夹放入对应版本的 `mods/`：
 
 ```text
 <游戏目录>/mods/ModMenu/
 ├── ModMenu.dll
 ├── manifest.json
+├── ModMenuApi.h
+├── adapters/
+│   └── LeviLamina.json
 ├── assets/
 │   └── icon.png
 └── THIRD_PARTY_NOTICES.txt
@@ -62,62 +68,35 @@ ModMenu 自身的图标位于 `assets/icon.png`，已包含在源码中；其他
 
 ## 让你的模组支持 ModMenu
 
-设置按钮打开的是 JSON 配置编辑器：
+以下内容均为可选：不做任何处理也会显示在列表中，缺少的信息由 LeviMC 补充。字段可写在 `manifest.json` 的 `modmenu` 中，或同目录的 `modmenu.json` 中（与 ModMenuBE 使用相同的键，一个文件可同时支持两者）。
 
 | 模组提供的内容 | 设置按钮的行为 |
 | --- | --- |
-| `modmenu.json` 的 `config.files` | 编辑指定的 JSON 文件 |
-| 没有描述文件 | 搜索 `config/` 下的 JSON，以及模组根目录的 `config.json` / `settings.json` |
-| `"config": false` | 隐藏设置按钮 |
-| 没有可编辑的 JSON 文件 | 隐藏设置按钮，双击时显示提示 |
+| 通过 C API 注册的界面 | 在 ModMenu 内打开该界面 |
+| C API 的 `setExternalScreen` | 关闭 ModMenu 并调用注册的函数 |
+| `open.hotkey` | 关闭 ModMenu 并按下模组菜单的按键 |
+| `config.files` | 编辑指定的 JSON 文件 |
+| 无 | 搜索 `config/` 下的 JSON，以及模组根目录的 `config.json` / `settings.json` |
+| `"config": false` | 隐藏 |
 
-不提供调用模组自定义界面的 C API、模拟其他模组快捷键或加载社区适配器的功能。
+| 字段 | 说明 |
+| --- | --- |
+| `displayName` / `description` | 显示名称和描述，可用字符串或语言对象（`zh_CN`、`en_US`、`ja_JP` 等） |
+| `icon` | 模组目录内的图片。未指定时依次查找 `icon.png`、`assets/icon.png`、`pack_icon.png`、`logo.png`，然后是 LeviMC 图标和作者的 GitHub 头像 |
+| `authors` / `contributors` / `license` / `links` | 作者、许可证和链接（`source`、`issues`、`website`、`documentation` 等） |
+| `badges` | `library`（仅在显示库模组时出现）、`deprecated`（已弃用）、`client` |
+| `parent` | 显示在父模组下方 |
+| `lip` | lip / LeviMC 的 ID，用于目录信息和更新检查 |
+| `update` | `false`（不检查）、URL 字符串，或包含 `lip`、`github`（`owner/repo`）、`curseforge`（项目 ID）、`url` 之一的对象；`sameMinor: true` 只考虑相同 major.minor 的版本 |
+| `open.hotkey` | 模组菜单的按键：`"Alt+M"`、`"Ctrl+Shift+F5"`、`"MouseSide1"` 等字符串，或从配置读取的 `{ "file", "key", "default" }` |
+| `commands` | 聊天命令按钮（不需要开头的 `/`），会输入到聊天栏并发送，在世界内可用 |
+| `config.files` | 要编辑的 JSON 文件，支持 `title`、`sections`、`hidden`、`listedOnly`、`restartRequired`；选项支持 `label`、`description`、`min`、`max`、`step`、`format`、`choices`、`readOnly` |
 
-### 1. 模组信息
+未设置 `update` 时先检查 LeviMC，再检查 `links.source` 的 GitHub Releases。CurseForge 需要在 `config/menu.json` 的 `curseforgeApiKey` 或环境变量 `CURSEFORGE_API_KEY` 中提供 API 密钥。
 
-可在 `manifest.json` 的 `modmenu` 对象中添加 `displayName`、`description`、`icon`、`license`、`links`、`parent` 和 `update.github`。`badges: ["library"]` 将模组标记为库模组。
+ModMenu 还会读取 `mods/ModMenu/adapters/<manifest 的 name>.json` 作为其他模组的适配器（模组自己的 `modmenu.json` 优先），并随附 LeviLamina 的适配器。需要用代码构建界面时，可使用 [`include/ModMenuApi.h`](include/ModMenuApi.h) 中的 C API：通过 `GetModuleHandleW(L"ModMenu.dll")` 和 `GetProcAddress(..., "ModMenu_GetApi")` 在运行时获取，无需链接。函数表与 ModMenuBE 的 API v2 布局相同。
 
-未指定图标时依次查找 `icon.png`、`assets/icon.png`、`pack_icon.png`、`logo.png`。没有本地图标时尝试目录中的图片，仍不可用时显示字母图标。更新来源使用 `update.github` 中的 `owner/repository`，或 `links.source` / `links.sources` 指向的 GitHub 仓库。
-
-### 2. 配置描述
-
-将 `modmenu.json` 放在模组文件夹中。例如：
-
-```json
-{
-  "config": {
-    "files": [{
-      "path": "config/options.json",
-      "sections": [{
-        "options": [{
-          "key": "hud.enabled",
-          "label": {
-            "ja_JP": "HUDを表示",
-            "en_US": "Show HUD",
-            "zh_CN": "显示 HUD"
-          }
-        }, {
-          "key": "hud.opacity",
-          "label": {"en_US": "Opacity", "zh_CN": "不透明度"},
-          "min": 0,
-          "max": 1
-        }]
-      }]
-    }]
-  }
-}
-```
-
-请事先在目标 JSON 文件中准备对应的键和值。
-
-- `path` 是相对于模组目录的路径，不能访问模组目录之外的文件。
-- `key` 可使用 `hud.enabled` 形式，或 `/hud/enabled` 形式的 JSON Pointer。
-- 布尔值显示开关；数值使用输入框，带 `min` / `max` 时使用滑块；字符串使用输入框。
-- `choices` 提供可循环选择的候选值。`readOnly: true` 禁止修改。
-- `label` / `description` 可使用字符串或语言对象，优先选择当前显示语言，然后回退到英语等可用值。
-- 尚不支持自定义项目顺序、分区标题、`hidden`、`listedOnly`、`step`、`format`。通用编辑器可修改数组已有元素，不能添加或删除元素。
-
-完整的清单和候选值示例见 [英文说明](README.en-US.md)。
+完整的示例见 [英文说明](README.en-US.md)。
 
 ## Mods 按钮不可用时
 
@@ -139,7 +118,7 @@ xmake build ModelTests
 .\tools\package.ps1 -SkipBuild
 ```
 
-运行文件输出到 `dist/ModMenu`，发布 ZIP 输出到 `artifacts/`。
+运行文件输出到 `dist/ModMenu`。`tools/package.py` 会在 `artifacts/` 中生成发布 ZIP、供 `lip.toml` 使用的 `mcmod` ZIP、源代码 ZIP 和 SHA-256 校验值。推送 `v*` 标签时，GitHub Actions 会以 `CHANGELOG.md` 的内容发布 GitHub Release。
 
 ## 许可证
 
