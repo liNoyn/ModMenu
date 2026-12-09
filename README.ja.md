@@ -6,8 +6,6 @@
 
 **Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
-![ModMenuのMOD一覧（日本語）](assets/previews/mod-menu-ja-JP.png)
-
 Minecraft Bedrock Edition（Windows GDK）向けのゲーム内MOD管理メニューです。[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina環境で、MODの一覧・情報・設定・更新をゲーム内から確認できます。
 
 ## 目次

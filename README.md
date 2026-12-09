@@ -6,8 +6,6 @@
 
 **Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
-![ModMenu mod list (English)](assets/previews/mod-menu-en-US.png)
-
 An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina players. Browse, configure and update-check your mods without leaving the game.
 
 ## Table of Contents
