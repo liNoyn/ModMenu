@@ -1,14 +1,40 @@
-# ModMenu for LeviLamina
-
 <p align="left">
   <a href="README.ja.md">日本語</a>
 </p>
 
-An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina players. Browse, configure and update-check your mods without leaving the game.
+# ModMenu for LeviLamina
 
 **Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
 ![ModMenu mod list (English)](assets/previews/mod-menu-en-US.png)
+
+An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina players. Browse, configure and update-check your mods without leaving the game.
+
+## Table of Contents
+
+1. [Installation](#installation)
+2. [Features](#features)
+3. [Usage](#usage)
+4. [For mod authors](#for-mod-authors)
+5. [Building](#building)
+6. [Limits](#limits)
+7. [Acknowledgments](#acknowledgments)
+8. [License](#license)
+
+## Installation
+
+With lip:
+
+```powershell
+lip install github.com/liNoyn/ModMenu
+```
+
+By hand: exit the game and place the `ModMenu` folder from the [release](https://github.com/liNoyn/ModMenu/releases) ZIP into the target version's `mods/` folder.
+
+- Targets **Minecraft Bedrock 1.26.60.05 / Windows x64**.
+- Requires PreLoader's symbol resolution and hooking.
+
+To migrate from BEModMenu, close the game, copy `BEModMenu/config` to `ModMenu/config`, and move the old folder out of `mods/`.
 
 ## Features
 
@@ -30,21 +56,6 @@ An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [Lev
 **Other**
 - 日本語 / English / 简体中文 UI, IME input in text fields.
 - Up/Down to select, **Enter** for settings, **Ctrl+F** to search, **Esc** to go back.
-
-## Installation
-
-With lip:
-
-```powershell
-lip install github.com/liNoyn/ModMenu
-```
-
-By hand: exit the game and place the `ModMenu` folder from the [release](https://github.com/liNoyn/ModMenu/releases) ZIP into the target version's `mods/` folder.
-
-- Targets **Minecraft Bedrock 1.26.60.05 / Windows x64**.
-- Requires PreLoader's symbol resolution and hooking.
-
-To migrate from BEModMenu, close the game, copy `BEModMenu/config` to `ModMenu/config`, and move the old folder out of `mods/`.
 
 ## Usage
 
@@ -106,7 +117,7 @@ Runtime files go to `dist/ModMenu/`; the release ZIP, the lip ZIP, a source ZIP 
 - Information is downloaded from LeviMC, GitHub and similar sites.
 - Not every combination of mods, resource packs, multiplayer and hardware has been tested.
 
-## Acknowledgements
+## Acknowledgments
 
 - [Mod Menu](https://github.com/TerraformersMC/ModMenu) by TerraformersMC: the Java Edition mod list whose look and feel this menu follows.
 - [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) by AFAlimru: the earlier Bedrock mod menu. Its features served as a reference, and `modmenu.json` and the C API v2 table are kept compatible with it.
