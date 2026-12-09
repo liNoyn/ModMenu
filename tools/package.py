@@ -31,7 +31,7 @@ lip = (root / "lip.toml").read_text(encoding="utf-8")
 if f'version = "{version}"' not in lip:
     fail("lip.toml version differs from xmake.lua")
 for name in ["ModMenu.dll", "manifest.json", "assets/icon.png", "adapters/LeviLamina.json", "ModMenuApi.h",
-             "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_NOTICES.txt"]:
+             "README.md", "README.ja.md", "LICENSE", "COPYING", "THIRD_PARTY_NOTICES.txt"]:
     if not (dist / name).is_file():
         fail(f"Missing file: {name}")
 
