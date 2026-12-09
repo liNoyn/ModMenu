@@ -125,4 +125,4 @@ Runtime files go to `dist/ModMenu/`; the release ZIP, the lip ZIP, a source ZIP 
 
 ## License
 
-Source code: [MIT](LICENSE), Copyright © 2026 Noyn. Bundled library license texts are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The bundled icon and preview images are not covered by the MIT license and belong to their respective owners. System and game fonts, and third-party artwork or READMEs fetched at run time, are not redistributed.
+Source code: [LGPL-3.0-only](LICENSE) ([COPYING](COPYING) holds the GPL-3.0 text it incorporates), Copyright © 2026 Noyn. Bundled library license texts are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The bundled icon is not covered by the LGPL-3.0 license and belongs to its owner. System and game fonts, and third-party artwork or READMEs fetched at run time, are not redistributed.

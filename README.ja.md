@@ -125,4 +125,4 @@ powershell -File tools/package.ps1 -SkipBuild
 
 ## ライセンス
 
-ソースコードは[MIT](LICENSE)、Copyright © 2026 Noyn。同梱ライブラリのライセンスは[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)にまとめています。同梱アイコンとプレビュー画像はMITライセンスの対象外で、権利はそれぞれの権利者に帰属します。システムフォント・ゲームフォントや、外部から取得した他MODの画像・READMEは再配布しません。
+ソースコードは[LGPL-3.0-only](LICENSE)（GPL-3.0の全文は[COPYING](COPYING)）、Copyright © 2026 Noyn。同梱ライブラリのライセンスは[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)にまとめています。同梱アイコンはLGPL-3.0ライセンスの対象外で、権利は権利者に帰属します。システムフォント・ゲームフォントや、外部から取得した他MODの画像・READMEは再配布しません。
