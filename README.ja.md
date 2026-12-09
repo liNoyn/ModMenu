@@ -1,14 +1,40 @@
-# ModMenu for LeviLamina
-
 <p align="left">
   <a href="README.md">English</a>
 </p>
 
-Minecraft Bedrock Edition（Windows GDK）向けのゲーム内MOD管理メニューです。[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina環境で、MODの一覧・情報・設定・更新をゲーム内から確認できます。
+# ModMenu for LeviLamina
 
 **Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
 
 ![ModMenuのMOD一覧（日本語）](assets/previews/mod-menu-ja-JP.png)
+
+Minecraft Bedrock Edition（Windows GDK）向けのゲーム内MOD管理メニューです。[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina環境で、MODの一覧・情報・設定・更新をゲーム内から確認できます。
+
+## 目次
+
+1. [インストール](#インストール)
+2. [機能](#機能)
+3. [使い方](#使い方)
+4. [MOD作者向け](#mod作者向け)
+5. [ビルド](#ビルド)
+6. [対応範囲・制限](#対応範囲制限)
+7. [謝辞](#謝辞)
+8. [ライセンス](#ライセンス)
+
+## インストール
+
+lipを使う場合:
+
+```powershell
+lip install github.com/liNoyn/ModMenu
+```
+
+手動の場合は、ゲームを終了し、[Releases](https://github.com/liNoyn/ModMenu/releases) のZIPに入っている `ModMenu` フォルダーを、対象バージョンの `mods/` に置きます。
+
+- 対象は **Minecraft Bedrock 1.26.60.05 / Windows x64** です。
+- PreLoaderのシンボル解決・フック機能が必要です。
+
+旧BEModMenuから移行する場合は、ゲーム終了中に旧 `BEModMenu/config` を `ModMenu/config` へコピーし、旧フォルダーを `mods` の外へ移してください。
 
 ## 機能
 
@@ -30,21 +56,6 @@ Minecraft Bedrock Edition（Windows GDK）向けのゲーム内MOD管理メニ�
 **その他**
 - 日本語 / English / 简体中文 の表示切り替え、テキスト欄でのIME入力。
 - 上下キーで選択、**Enter** で設定、**Ctrl+F** で検索、**Esc** で戻る。
-
-## 導入
-
-lipを使う場合:
-
-```powershell
-lip install github.com/liNoyn/ModMenu
-```
-
-手動の場合は、ゲームを終了し、[Releases](https://github.com/liNoyn/ModMenu/releases) のZIPに入っている `ModMenu` フォルダーを、対象バージョンの `mods/` に置きます。
-
-- 対象は **Minecraft Bedrock 1.26.60.05 / Windows x64** です。
-- PreLoaderのシンボル解決・フック機能が必要です。
-
-旧BEModMenuから移行する場合は、ゲーム終了中に旧 `BEModMenu/config` を `ModMenu/config` へコピーし、旧フォルダーを `mods` の外へ移してください。
 
 ## 使い方
 
