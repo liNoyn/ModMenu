@@ -171,7 +171,7 @@ void request(std::vector<Mod> const& mods) {
                 if (mod.self) {
                     // This menu documents itself; no catalogue lookup.
                     auto locale = i18n::locale();
-                    auto name = locale == "ja_JP" ? L"README.ja-JP.md" : locale == "en_US" ? L"README.en-US.md" : L"README.md";
+                    auto name = locale == "ja_JP" ? L"README.ja.md" : L"README.md";
                     extra.readme = clip(readFile(mod.folder / name));
                     result.emplace(mod.id, std::move(extra));
                     continue;
