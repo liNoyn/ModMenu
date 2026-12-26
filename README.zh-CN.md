@@ -4,125 +4,95 @@
 
 # ModMenu for LeviLamina
 
-**Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
+无需离开 Minecraft 基岩版，即可查看已安装的模组、更改设置并检查更新。外观和操作参照 Java 版的 [Mod Menu](https://github.com/TerraformersMC/ModMenu)。
 
-面向 **Minecraft 基岩版（Windows GDK）**的游戏内模组管理器，供 [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina 玩家使用。无需退出游戏即可浏览、配置模组并检查更新。
+**版本 0.3.0** · **作者：Noyn** · **Minecraft 基岩版 1.26.60.05（Windows x64）** · **LeviLamina 26.60.x**
 
-## 目录
-
-1. [安装](#安装)
-2. [功能](#功能)
-3. [使用方法](#使用方法)
-4. [面向模组作者](#面向模组作者)
-5. [构建](#构建)
-6. [限制](#限制)
-7. [致谢](#致谢)
-8. [许可证](#许可证)
+![模组列表](assets/previews/list.png)
 
 ## 安装
 
-使用 lip：
+使用 [lip](https://github.com/LiteLDev/lip)：
 
 ```powershell
 lip install github.com/liNoyn/ModMenu
 ```
 
-手动安装：退出游戏，将[发布](https://github.com/liNoyn/ModMenu/releases) ZIP 中的 `ModMenu` 文件夹放入目标版本的 `mods/` 文件夹。
+手动安装：关闭游戏，从 [Releases](https://github.com/liNoyn/ModMenu/releases) 下载 `ModMenu-0.3.0-windows-x64.zip`，将其中的 `ModMenu` 文件夹放入所用游戏版本的 `mods` 文件夹。
 
-- 目标为 **Minecraft 基岩版 1.26.60.05 / Windows x64**。
-- 需要 PreLoader 的符号解析与挂钩功能。
+更新时替换文件即可。设置保存在 `mods/ModMenu/config` 中，不包含在 ZIP 内。
 
-从 BEModMenu 迁移时，关闭游戏，将 `BEModMenu/config` 复制到 `ModMenu/config`，并将旧文件夹移出 `mods/`。
+## 使用
 
-## 功能
+在标题画面或暂停菜单中点击 **Mods**。
 
-**列表与详情**
-- 从主菜单或暂停菜单的 **Mods** 打开。列出 `native` 与 `preload-native` 模组。
-- 搜索、排序（按名称或更新优先）与筛选（库、已禁用、未加载）。
-- 图标、作者、描述、链接、许可证、加载状态、依赖状态，以及由 Markdown 渲染的 README。
-- 缺失的详情从 [LeviMC 模组目录](https://levimc.org/mods/)获取，包括 SVG 与 WebP 图片。
+- **查找模组**：可以搜索、排序和筛选。缺少信息的模组会从 [LeviMC 目录](https://levimc.org/mods/)补充。
+- **更改设置**：如果模组有自己的设置界面，设置按钮会打开它；否则打开由设置文件生成的界面。
+- **启用或禁用**：下次启动游戏时生效，在此之前可以撤销。
+- **检查更新**：来源包括 LeviMC、GitHub Releases、CurseForge 和 URL。只会提示有新版本，不会下载或安装。
 
-**操作**
-- 启用或禁用模组（在**重启游戏后**生效；待生效的更改可以撤销）。
-- 编辑 JSON 设置：模组附带 `modmenu.json` 时使用带分区、滑杆与选项的编辑器，否则使用通用编辑器。
-- Config 按钮也可以打开模组自己的界面（C API）或其菜单（热键）。
-- 命令按钮会输入模组的聊天命令。通过 LeviLamina 注册的命令会被自动找到。
+![更改设置](assets/previews/settings.png)
 
-**更新**
-- 通过 LeviMC（lip）、GitHub Releases、CurseForge 或 JSON URL 检查更新，可逐个或一次全部检查。不会自动下载或安装任何内容。
-
-**其他**
-- 日本語 / English / 简体中文 界面，文本框支持 IME 输入。
-- 上/下选择，**Enter** 打开设置，**Ctrl+F** 搜索，**Esc** 返回。
-
-## 使用方法
-
-从主菜单或暂停菜单打开 **Mods**。没有全局开关按键。
-
-| 内容 | 位置 |
+| 按键 | |
 | --- | --- |
-| 菜单设置 | 底部的 **Menu settings**；保存在 `mods/ModMenu/config/menu.json` |
-| 日志 | `mods/ModMenu/logs/latest.log` |
-| 下载的目录与图片 | `mods/ModMenu/cache/` |
-| 编辑过的模组设置备份 | 原文件旁的 `.bak` |
+| ↑ / ↓ | 选择模组 |
+| Enter | 打开设置 |
+| Ctrl+F | 搜索 |
+| Esc | 返回 |
 
-### 显示语言
+界面支持简体中文、英语和日语，并跟随游戏的语言。在底部的**菜单设置**中可以更改语言，也可以选择是否显示各模组的按键、命令和文件夹。
 
-**Menu settings → Language** 在**跟随游戏 / 日本語 / English / 简体中文**之间切换（`menu.json` 中的 `language`：`auto`、`ja_JP`、`en_US`、`zh_CN`）。`auto` 跟随游戏的语言选择，在检测到之前使用 Windows 界面语言。不支持的语言回退为 English。模组描述与 README 不会被翻译。
+安装 [Harness](https://github.com/liNoyn/Harness) 后，模组在其中共享的设置和按键也会显示在 ModMenu 中，多个模组共用的按键会有标记。Harness 不是必需的。
 
-### Mods 按钮不可用时
+## 没有 Mods 按钮时
 
-在不支持的游戏版本、被修改过的菜单定义或缺少 PreLoader 功能时，不会添加按钮。菜单设置中会显示状态与原因。
+ModMenu 只在已确认的游戏版本中添加按钮。其他版本的 Minecraft，或其他修改菜单的内容，可能导致按钮不出现。原因会显示在**菜单设置**中。
 
-仅在这种情况下，可以将备用按键设为 **Off / F6–F10**（默认关闭）。如果完全无法打开菜单，关闭游戏并在 `config/menu.json` 中加入 `"fallbackKey": 120` 以使用 F9（`0` 为关闭，`117`–`121` 为 F6–F10）。
+如需改用按键打开，请关闭游戏，并在 `mods/ModMenu/config/menu.json` 中加入 `"fallbackKey": 120`。这是 F9；`117` 到 `121` 对应 F6 到 F10，`0` 为关闭。该按键只在按钮缺失时有效。
+
+日志位于 `mods/ModMenu/logs/latest.log`。提交 [Issue](https://github.com/liNoyn/ModMenu/issues) 时请附上。
+
+## 须知
+
+- 在游戏过程中用按键打开菜单时，游戏不会暂停。
+- 前置模组只检查名称和是否启用，不检查版本。
+- 更改设置文件时，会在同一位置保留一份 `.bak` 备份。
+- 模组的信息和图片从 LeviMC、GitHub 等网站下载，保存在 `mods/ModMenu/cache` 中。
 
 ## 面向模组作者
 
-所有模组无需任何操作即可被列出。要改善模组的外观或配置方式，可使用 `modmenu.json`、适配器或 C API。键名与 ModMenuBE 相同，因此一个文件可同时供两个菜单使用。
+无需任何操作，模组就会出现在列表中。在 manifest 旁放置 `modmenu.json`，可以添加描述、链接和设置项的名称：
 
 ```json
 {
-  "description": { "en_US": "Shows a HUD.", "ja_JP": "HUDを表示します。" },
+  "description": { "en_US": "Shows a HUD.", "zh_CN": "显示 HUD。" },
   "update": { "lip": "github.com/example/ExampleMod" },
-  "commands": ["example reload"],
-  "config": { "files": [{ "path": "config/config.json", "listedOnly": false }] }
+  "config": { "files": [{ "path": "config/config.json" }] }
 }
 ```
 
-每个字段的说明见 **[模组作者指南](https://github.com/liNoyn/ModMenu/blob/main/docs/modding.md)**。
+另有用于以代码创建界面的 C API。两者都与 ModMenuBE 兼容。详见**[模组作者指南（英语）](docs/modding.md)**。
 
 ## 构建
 
-安装 Visual Studio 2022 C++ Build Tools、Windows SDK 与 [xmake](https://xmake.io)（开发时为 3.1.2），然后在源码根目录运行：
+需要 Visual Studio 2022 C++ Build Tools、Windows SDK 和 [xmake](https://xmake.io)（开发时使用 3.1.2）。
 
 ```powershell
 xmake f -a x64 -m release -p windows -y
 xmake -y
-xmake build ModelTests
-.\build\windows\x64\release\ModelTests.exe
-powershell -File tools/package.ps1 -SkipBuild
 ```
 
-运行时文件输出到 `dist/ModMenu/`；发布 ZIP、lip ZIP、源码 ZIP 与 SHA-256 校验和输出到 `artifacts/`。GitHub Actions 会构建并测试每次推送，`v*` 标签会使用 [CHANGELOG.md](CHANGELOG.md) 中的说明发布版本。
-
-## 限制
-
-- 按钮仅在可执行文件 **1.26.60.5** 且菜单定义已验证时添加。
-- 界面是 DirectX 覆盖层。用备用按键在游戏过程中打开时不会暂停游戏。
-- 依赖检查涵盖名称与启用状态，不涵盖版本约束。
-- 待生效的更改仅跟踪当前会话中的操作。外部编辑过的 manifest 永远不会被覆盖。
-- 命令按钮与模组菜单按键会在菜单关闭后发送真实的键盘输入。命令按钮假定聊天键为默认的 T。
-- 信息从 LeviMC、GitHub 等站点下载。
-- 并非模组、资源包、多人游戏与硬件的每种组合都经过测试。
+模组输出到 `dist/ModMenu`。`xmake build ModelTests` 构建测试，`tools/package.ps1` 在 `artifacts` 中生成发布文件。更改内容见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 致谢
 
-- [Mod Menu](https://github.com/TerraformersMC/ModMenu) by TerraformersMC：本菜单外观与操作所参照的 Java 版模组列表。
-- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) by AFAlimru：早先的基岩版模组菜单。其功能作为参考，`modmenu.json` 与 C API v2 表与之保持兼容。
-- [LeviLamina](https://github.com/LiteLDev/LeviLamina)、[PreLoader](https://github.com/LiteLDev/PreLoader)、[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) 与 [lip](https://github.com/LiteLDev/lip) by LiteLDev：加载与安装体系，以及 [LeviMC](https://levimc.org/mods/) 模组目录。LeviLamina 的图标归 LiteLDev 所有。
-- [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut、[MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu 与 [JSON for Modern C++](https://github.com/nlohmann/json) by Niels Lohmann：用于绘制、挂钩与 JSON 的库。
-- 每一位发布自己作品的模组作者。
+- [Mod Menu](https://github.com/TerraformersMC/ModMenu)（TerraformersMC）：外观和操作的参照，图标也来自该模组。
+- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE)（AFAlimru）：更早的基岩版模组菜单。参考了其功能，`modmenu.json` 和 C API 与之保持兼容。
+- [LeviLamina](https://github.com/LiteLDev/LeviLamina)、[PreLoader](https://github.com/LiteLDev/PreLoader)、[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) 和 [lip](https://github.com/LiteLDev/lip)（LiteLDev）：模组的加载与安装，以及 LeviMC 目录。LeviLamina 的图标也归其所有。
+- [Dear ImGui](https://github.com/ocornut/imgui)（Omar Cornut）、[MinHook](https://github.com/TsudaKageyu/minhook)（Tsuda Kageyu）、[JSON for Modern C++](https://github.com/nlohmann/json)（Niels Lohmann）。
 
 ## 许可证
 
-源码采用 [LGPL-3.0-only](LICENSE)（[COPYING](COPYING) 为其所包含的 GPL-3.0 文本），Copyright © 2026 Noyn。附带库的许可证文本见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。附带图标不受 LGPL-3.0 许可证覆盖，归其所有者所有。系统与游戏字体，以及运行时获取的第三方图片或 README，不会被再分发。
+[LGPL-3.0-only](LICENSE)，其所基于的 GPL-3.0 全文见 [COPYING](COPYING)。Copyright © 2026 Noyn。附带库和图标（MIT，© 2018-2020 Prospector）的许可证见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。本页图片不受 LGPL 覆盖。游戏和 Windows 的字体仅在本机读取，不包含在内。
+
+这是非官方模组，与 TerraformersMC、Mojang、Microsoft 无关。

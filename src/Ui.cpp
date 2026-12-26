@@ -9,6 +9,7 @@
 #include "ModMenu/App.h"
 #include "ModMenu/I18n.h"
 #include "ModMenu/Api.h"
+#include "ModMenu/Harness.h"
 #include "ModMenu/Keys.h"
 #include <shellapi.h>
 #include <imgui.h>
@@ -31,9 +32,11 @@ std::map<std::string, ImVec2> previewRows;
 
 // ------------------------------------------------------------------ metrics
 float unit = 1.f;
-float s(float value) { return value * unit; }
-// One "pixel" of the classic look: crisp edges at every scale.
-float px() { return std::max(1.f, std::floor(unit * 1.5f)); }
+// Sizes are written for a button of 36, which is Java's 20 GUI pixels, and always
+// come out as whole GUI pixels.
+float s(float value) { return (value > 0 ? std::max(1.f, std::round(value * 20 / 36)) : std::round(value * 20 / 36)) * unit; }
+// One GUI pixel.
+float px() { return unit; }
 
 // ------------------------------------------------------------------ look
 namespace mc {
@@ -51,12 +54,14 @@ constexpr ImU32 Gold    = rgb(0xFFAA00);
 constexpr ImU32 Link    = rgb(0x5C8DFF);
 constexpr ImU32 Well    = rgb(0x000000, 125);
 constexpr ImU32 Stone   = rgb(0x6C6C6C);
-constexpr ImU32 StoneHi = rgb(0xA6A6A6);
-constexpr ImU32 StoneLo = rgb(0x464646);
+constexpr ImU32 StoneHi = rgb(0xAAAAAA);
+constexpr ImU32 StoneLo = rgb(0x565656);
 
+ImFont* inUse{};   // instead of the usual font, while the medium mod list is drawn
 ImFont* font(int role) {
+    if (inUse) return inUse;
     auto& fonts = ImGui::GetIO().Fonts->Fonts;
-    return role < fonts.Size ? fonts[role] : ImGui::GetFont();
+    return fonts.Size > 2 ? fonts[role] : fonts[0];   // the pixel font has only one form
 }
 ImFont* body() { return font(0); }
 ImFont* large() { return font(1); }
@@ -70,7 +75,7 @@ ImU32 shade(ImU32 c, float k) {
 // Text with the classic offset shadow (a quarter of the text's brightness).
 void say(ImDrawList* dl, ImFont* f, float size, ImVec2 p, ImU32 c, char const* text, float wrap = 0) {
     graphics::noteText(text);
-    float o = px();
+    float o = std::max(1.f, std::round(px() * .5f)); // a light shadow: the letters are smooth
     dl->AddText(f, size, {p.x + o, p.y + o}, shade(c, .25f), text, nullptr, wrap);
     dl->AddText(f, size, p, c, text, nullptr, wrap);
 }
@@ -105,17 +110,29 @@ std::string fit(ImFont* f, std::string value, float maxWidth) {
 }
 
 void stone(ImDrawList* dl, ImVec2 a, ImVec2 b, bool hovered, bool enabled) {
+    // Drawn after Java Edition's buttons (as in WorldAtlas and MiniHUD); no game texture is used.
     float o = px();
     dl->AddRectFilled(a, b, hovered ? White : Black);
     ImVec2 ia{a.x + o, a.y + o}, ib{b.x - o, b.y - o};
+    if (ib.x <= ia.x || ib.y <= ia.y) return;
     if (!enabled) {
         dl->AddRectFilled(ia, ib, rgb(0x2C2C2C));
+        dl->AddRectFilled({ia.x, ib.y - o}, ib, rgb(0x242424));
         return;
     }
-    dl->AddRectFilled(ia, ib, Stone);
+    dl->AddRectFilled(ia, ib, hovered ? rgb(0x7C7C7C) : Stone);
+    int w = int((ib.x - ia.x) / o), h = int((ib.y - ia.y) / o);
+    if (w >= 12 && h >= 10) {   // the grain of the stone: the same few specks for the same size
+        auto seed = unsigned(w) * 2654435761u + 12345u;
+        for (int i = 0, n = std::min(48, w * h / 60); i < n; ++i) {
+            seed    = seed * 1664525u + 1013904223u;
+            float x = ia.x + o * float(1 + (seed >> 8) % unsigned(w - 6)), y = ia.y + o * float(1 + (seed >> 20) % unsigned(h - 4));
+            dl->AddRectFilled({x, y}, {x + float(2 + ((seed >> 28) & 3)) * o, y + o}, (seed & 0x80) ? rgb(0xFFFFFF, 18) : rgb(0x000000, 22));
+        }
+    }
     dl->AddRectFilled(ia, {ib.x, ia.y + o}, StoneHi);
-    dl->AddRectFilled(ia, {ia.x + o, ib.y}, rgb(0x8E8E8E));
-    dl->AddRectFilled({ia.x, ib.y - o * 1.5f}, ib, StoneLo);
+    dl->AddRectFilled(ia, {ia.x + o, ib.y}, StoneHi);
+    dl->AddRectFilled({ia.x, ib.y - o * 2}, ib, StoneLo);
 }
 
 struct Hit { bool pressed, hovered, held; };
@@ -130,7 +147,7 @@ Hit hit(char const* id, ImVec2 size, bool enabled) {
     return h;
 }
 
-float buttonHeight() { return std::round(s(36)); }
+float buttonHeight() { return px() * 20; }
 float buttonWidth(std::string const& label) { return measure(label).x + s(36); }
 
 bool button(char const* id, std::string const& label, ImVec2 size = {}, bool enabled = true, ImU32 ink = White) {
@@ -142,9 +159,9 @@ bool button(char const* id, std::string const& label, ImVec2 size = {}, bool ena
     stone(dl, a, b, h.hovered, enabled);
     auto   t  = fit(body(), label, size.x - s(12));
     ImVec2 ts = measure(t);
-    ImVec2 tp{std::round(a.x + (size.x - ts.x) * .5f), std::round(a.y + (size.y - ts.y) * .5f - px() * .5f)};
+    ImVec2 tp{std::round(a.x + (size.x - ts.x) * .5f), std::round(a.y + (size.y - ts.y) * .5f + px() * .5f)};   // letters take the upper 7 of a line's 9 pixels
     if (!enabled) dl->AddText(tp, rgb(0xA0A0A0), t.c_str());
-    else say(dl, body(), body()->FontSize, tp, h.hovered && ink == White ? Warm : ink, t.c_str());
+    else say(dl, body(), body()->FontSize, tp, ink, t.c_str());
     return h.pressed;
 }
 
@@ -158,8 +175,8 @@ bool cycle(char const* id, std::string const& label, std::string const& value, I
     auto*  dl = ImGui::GetWindowDrawList();
     stone(dl, a, b, h.hovered, true);
     float  w = measure(prefix + value).x;
-    ImVec2 tp{std::round(a.x + (size.x - w) * .5f), std::round(a.y + (size.y - body()->FontSize) * .5f - px() * .5f)};
-    say(dl, body(), body()->FontSize, tp, h.hovered ? Warm : White, prefix.c_str());
+    ImVec2 tp{std::round(a.x + (size.x - w) * .5f), std::round(a.y + (size.y - body()->FontSize) * .5f + px() * .5f)};
+    say(dl, body(), body()->FontSize, tp, White, prefix.c_str());
     say(dl, body(), body()->FontSize, {tp.x + measure(prefix).x, tp.y}, valueInk, value.c_str());
     return h.pressed;
 }
@@ -170,7 +187,7 @@ bool glyphButton(char const* id, float side, std::function<void(ImDrawList*, ImV
     Hit    h = hit(id, {side, side}, true);
     auto*  dl = ImGui::GetWindowDrawList();
     stone(dl, a, b, h.hovered || active, true);
-    glyph(dl, {(a.x + b.x) * .5f, (a.y + b.y) * .5f - px() * .5f}, side, h.hovered ? Warm : White);
+    glyph(dl, {(a.x + b.x) * .5f, (a.y + b.y) * .5f}, side, White);
     return h.pressed;
 }
 void funnel(ImDrawList* dl, ImVec2 c, float side, ImU32 ink) {
@@ -193,28 +210,29 @@ void cross(ImDrawList* dl, ImVec2 c, float side, ImU32 ink) {
     dl->AddLine({c.x - r, c.y + r}, {c.x + r, c.y - r}, ink, px() * 1.5f);
 }
 
-bool field(char const* id, char* buffer, std::size_t size, char const* hint, float width) {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), std::round((buttonHeight() - body()->FontSize) * .5f)});
+bool field(char const* id, char* buffer, std::size_t size, char const* hint, float width, ImGuiInputTextFlags flags = 0) {
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), (buttonHeight() - body()->FontSize) * .5f});
     ImGui::PushStyleColor(ImGuiCol_FrameBg, v4(Black));
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, v4(Black));
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, v4(Black));
     ImGui::PushStyleColor(ImGuiCol_Border, v4(Gray));
     ImGui::SetNextItemWidth(width);
     graphics::noteText(buffer);
-    bool changed = ImGui::InputTextWithHint(id, hint, buffer, size);
+    bool changed = ImGui::InputTextWithHint(id, hint, buffer, size, flags);
     if (ImGui::IsItemActive()) ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), White, 0, 0, px());
     ImGui::PopStyleColor(4);
     ImGui::PopStyleVar();
     return changed;
 }
 
-// Dark list area with a light rule above and a dark rule below.
+// Dark list area between a light and a dark rule, as lists in Java Edition.
 void well(ImDrawList* dl, ImVec2 a, ImVec2 b) {
     float o = px();
     dl->AddRectFilled(a, b, Well);
-    dl->AddRectFilled({a.x, a.y - o}, {b.x, a.y}, rgb(0x000000, 200));
-    dl->AddRectFilled({a.x, a.y}, {b.x, a.y + o}, rgb(0xFFFFFF, 40));
-    dl->AddRectFilled({a.x, b.y - o}, {b.x, b.y}, rgb(0xFFFFFF, 40));
+    dl->AddRectFilled({a.x, a.y - o * 2}, {b.x, a.y - o}, rgb(0xFFFFFF, 51));
+    dl->AddRectFilled({a.x, a.y - o}, {b.x, a.y}, rgb(0x000000, 191));
+    dl->AddRectFilled({a.x, b.y}, {b.x, b.y + o}, rgb(0x000000, 191));
+    dl->AddRectFilled({a.x, b.y + o}, {b.x, b.y + o * 2}, rgb(0xFFFFFF, 51));
 }
 
 void tooltip(std::string const& value) {
@@ -232,14 +250,14 @@ void applyStyle() {
     st.WindowRounding = st.ChildRounding = st.FrameRounding = st.PopupRounding = st.ScrollbarRounding = st.GrabRounding = st.TabRounding = 0;
     st.WindowBorderSize = 0;
     st.ChildBorderSize  = 0;
-    st.PopupBorderSize  = px() * 1.5f;
+    st.PopupBorderSize  = px();
     st.FrameBorderSize  = px();
     st.WindowPadding    = {s(10), s(8)};
     st.FramePadding     = {s(8), s(6)};
     st.ItemSpacing      = {s(6), s(6)};
     st.ItemInnerSpacing = {s(6), s(6)};
     st.CellPadding      = {s(4), s(2)};
-    st.ScrollbarSize    = std::round(s(7));
+    st.ScrollbarSize    = px() * 6;
     st.GrabMinSize      = s(12);
     ImVec4* c                        = st.Colors;
     c[ImGuiCol_Text]                 = v4(White);
@@ -251,8 +269,8 @@ void applyStyle() {
     c[ImGuiCol_FrameBg]              = v4(Black);
     c[ImGuiCol_FrameBgHovered]       = v4(Black);
     c[ImGuiCol_FrameBgActive]        = v4(Black);
-    c[ImGuiCol_ScrollbarBg]          = v4(rgb(0x000000, 160));
-    c[ImGuiCol_ScrollbarGrab]        = v4(rgb(0x808080));
+    c[ImGuiCol_ScrollbarBg]          = v4(Black);
+    c[ImGuiCol_ScrollbarGrab]        = v4(rgb(0xA0A0A0));
     c[ImGuiCol_ScrollbarGrabHovered] = v4(rgb(0xC0C0C0));
     c[ImGuiCol_ScrollbarGrabActive]  = v4(rgb(0xC0C0C0));
     c[ImGuiCol_SliderGrab]           = v4(rgb(0xC6C6C6));
@@ -280,7 +298,9 @@ std::mutex                    openMutex;
 std::string                   openTarget;
 bool                          openTargetConfig{};
 int                           apiCategory{};
+bool                          apiKeysOnly{};   // the page shows the keys shared through Harness
 std::map<std::string, std::string> apiText;
+std::array<char, 128>         apiQuery{};
 std::vector<ConfigDocument>   documents;
 int                           documentIndex{};
 std::mutex                    updateMutex;
@@ -391,7 +411,7 @@ void drawIcon(ImDrawList* dl, Mod const& mod, ImVec2 a, float side) {
             std::string letter(beg, std::size_t(n > 0 ? n : 1));
             if (letter.size() == 1) letter[0] = char(std::toupper(static_cast<unsigned char>(letter[0])));
             ImFont* f  = mc::large();
-            float   fs = side * .55f;
+            float   fs = mc::body()->FontSize * std::max(1.f, std::floor(side * .6f / mc::body()->FontSize));   // whole multiples
             ImVec2  ts = f->CalcTextSizeA(fs, FLT_MAX, 0, letter.c_str());
             mc::say(dl, f, fs, {a.x + (side - ts.x) * .5f, a.y + (side - ts.y) * .5f}, mc::White, letter.c_str());
         }
@@ -418,18 +438,21 @@ std::vector<Tag> tagsFor(Mod const& mod) {
     else if (mod.platform == "server") out.push_back({"Server", mc::rgb(0x4A4A4A), mc::rgb(0x2E2E2E), mc::rgb(0xD8D8D8)});
     return out;
 }
-float tagSize() { return std::round(mc::body()->FontSize * .78f); }
-float tagHeight() { return tagSize() + std::round(s(4)); }
-float tagWidth(Tag const& t) { return mc::body()->CalcTextSizeA(tagSize(), FLT_MAX, 0, t.label.c_str()).x + std::round(s(8)); }
+float tagSize() { return mc::body()->FontSize; }
+float tagHeight() { return tagSize() + px() * 2; }
+float tagWidth(Tag const& t) { return mc::body()->CalcTextSizeA(tagSize(), FLT_MAX, 0, t.label.c_str()).x + px() * 5; }
 // Draws labels left to right from p; stops before maxX. Returns the x after the last one.
 float drawTags(ImDrawList* dl, std::vector<Tag> const& tags, ImVec2 p, float maxX) {
     float x = std::round(p.x), y = std::round(p.y), size = tagSize(), h = tagHeight();
     for (auto const& t : tags) {
         float w = std::round(tagWidth(t));
         if (x + w > maxX) break;
-        dl->AddRectFilled({x, y}, {x + w, y + h}, t.fill);
-        dl->AddRect({x, y}, {x + w, y + h}, t.edge, 0, 0, px());
-        dl->AddText(mc::body(), size, {x + std::round(s(4)), std::round(y + (h - size) * .5f)}, t.ink, t.label.c_str());
+        // Java's badges: a light outline without corners around a darker fill
+        float o = px();
+        dl->AddRectFilled({x + o, y}, {x + w - o, y + h}, t.fill);
+        dl->AddRectFilled({x, y + o}, {x + w, y + h - o}, t.fill);
+        dl->AddRectFilled({x + o, y + o}, {x + w - o, y + h - o}, t.edge);
+        dl->AddText(mc::body(), size, {x + o * 3, y + o * 2}, t.ink, t.label.c_str());
         x += w + std::round(s(3));
     }
     return x;
@@ -455,44 +478,58 @@ void groupTitle(Column const& c, std::string const& title, std::string const& de
     ImGui::Dummy({0, s(2)});
 }
 
-// One option: label (and description) on the left, control on the right. Hovered rows light up.
+// One option of a file: label on the left, control on the right, as Java's game rules. The description is the tooltip.
 template <class F>
 void optionRow(Column const& c, char const* id, std::string const& label, std::string const& description, std::string const& tip, F&& control) {
     ImGui::PushID(id);
-    auto*  dl     = ImGui::GetWindowDrawList();
-    float  ctrlW  = std::min(s(300), c.width * .42f);
-    float  y0     = ImGui::GetCursorPosY();
-    ImVec2 origin{ImGui::GetWindowPos().x + c.x0 - ImGui::GetScrollX(), ImGui::GetCursorScreenPos().y};
-    dl->ChannelsSplit(2);
-    dl->ChannelsSetCurrent(1);
-    float textW = c.width - ctrlW - s(24);
-    ImGui::SetCursorPos({c.x0 + s(8), y0 + std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f) + s(4)});
+    float ctrlW = std::min(px() * 150, c.width * .45f), textW = c.width - ctrlW - px() * 6;
+    float y0    = ImGui::GetCursorPosY();
+    ImGui::SetCursorPos({c.x0, y0 + std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f + px() * .5f)});
     ImGui::BeginGroup();
     mc::text(label, mc::White, nullptr, textW);
-    mc::tooltip(tip);
-    if (!description.empty()) mc::text(description, mc::Dim, nullptr, textW);
     ImGui::EndGroup();
-    float textBottom = ImGui::GetItemRectMax().y;
-    ImGui::SetCursorPos({c.x0 + c.width - ctrlW - s(6), y0 + s(4)});
+    mc::tooltip(description + (description.empty() || tip.empty() ? "" : "\n") + tip);
+    float textBottom = ImGui::GetItemRectMax().y - ImGui::GetWindowPos().y + ImGui::GetScrollY();
+    ImGui::SetCursorPos({c.x0 + c.width - ctrlW, y0});
     ImGui::BeginGroup();
     ImGui::SetNextItemWidth(ctrlW);
     control(ctrlW);
     ImGui::EndGroup();
-    float bottom = std::max(textBottom, ImGui::GetItemRectMax().y) + s(4);
-    dl->ChannelsSetCurrent(0);
-    if (ImGui::IsMouseHoveringRect(origin, {origin.x + c.width, bottom}, false)) dl->AddRectFilled(origin, {origin.x + c.width, bottom}, mc::rgb(0xFFFFFF, 18));
-    dl->ChannelsMerge();
-    ImGui::SetCursorScreenPos({origin.x, bottom + s(2)});
+    float bottom = std::max(textBottom, ImGui::GetItemRectMax().y - ImGui::GetWindowPos().y + ImGui::GetScrollY());
+    ImGui::SetCursorPos({c.x0, bottom + px() * 5});
     ImGui::Dummy({c.width, 0});
     ImGui::PopID();
 }
+
+// The two columns of Java's options screens: buttons of 150 pixels with 10 between them; what does not fit takes both.
+struct Grid {
+    float left{}, y{};
+    bool  second{};
+    static float half() { return px() * 150; }
+    static float whole() { return px() * 310; }
+    static bool  fits(std::string const& text) { return mc::measure(text).x <= half() - px() * 8; }
+    Grid() : left(std::round((ImGui::GetContentRegionAvail().x - whole()) * .5f)), y(ImGui::GetCursorPosY()) {}
+    float next(bool wide) {   // puts the cursor there and gives the width
+        if (wide && second) end();
+        ImGui::SetCursorPos({left + (second ? half() + px() * 10 : 0), y});
+        if (wide || second) { y += px() * 25; second = false; }
+        else second = true;
+        return wide ? whole() : half();
+    }
+    void end() {   // closes a row, so that something else can follow
+        if (second) y += px() * 25, second = false;
+        ImGui::SetCursorPos({left, y});
+        ImGui::Dummy({0, 0});
+        ImGui::SetCursorPos({left, y});
+    }
+};
 
 bool onOff(char const* id, bool& value, float width, bool enabled = true) {
     if (!enabled) {
         mc::button(id, value ? i18n::tr("オン") : i18n::tr("オフ"), {width, 0}, false);
         return false;
     }
-    if (mc::cycle(id, "", value ? i18n::tr("オン") : i18n::tr("オフ"), value ? mc::On : mc::Off, {width, 0})) {
+    if (mc::cycle(id, "", value ? i18n::tr("オン") : i18n::tr("オフ"), mc::White, {width, 0})) {
         value = !value;
         return true;
     }
@@ -503,24 +540,50 @@ bool onOff(char const* id, bool& value, float width, bool enabled = true) {
 void pushInputStyle() {
     ImGui::PushStyleColor(ImGuiCol_Border, mc::v4(mc::Gray));
     ImGui::PushStyleColor(ImGuiCol_FrameBg, mc::v4(mc::Black));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f) - px()});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), (mc::buttonHeight() - mc::body()->FontSize) * .5f});
 }
 void popInputStyle() {
+    if (ImGui::IsItemActive()) ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), mc::White, 0, 0, px());
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(2);
 }
-// Slider drawn as a dark track with a stone handle.
-bool slider(char const* id, double& v, double lo, double hi, char const* format) {
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, mc::v4(mc::rgb(0x202020)));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, mc::v4(mc::rgb(0x2A2A2A)));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, mc::v4(mc::rgb(0x2A2A2A)));
-    ImGui::PushStyleColor(ImGuiCol_Border, mc::v4(mc::Black));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f) - px()});
-    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, s(14));
+// A slider like those of Java Edition.
+bool slider(char const* id, double& v, double lo, double hi, char const* format, std::string const& name = {}) {
+    bool typing = ImGui::TempInputIsActive(ImGui::GetID(id));   // Ctrl + click
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), (mc::buttonHeight() - mc::body()->FontSize) * .5f});
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, px() * 8);
+    ImGui::PushStyleColor(ImGuiCol_Border, mc::v4(typing ? mc::Gray : mc::Black));
+    if (!typing) for (auto c : {ImGuiCol_Text, ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive}) ImGui::PushStyleColor(c, ImVec4{});
     bool changed = ImGui::SliderScalar(id, ImGuiDataType_Double, &v, &lo, &hi, format);
+    ImGui::PopStyleColor(typing ? 1 : 4);
     ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(4);
+    if (!typing) {   // a dark button with a knob; the number lies over both
+        auto*  dl = ImGui::GetWindowDrawList();
+        ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        bool   hot = ImGui::IsItemHovered() || ImGui::IsItemActive();
+        mc::stone(dl, a, b, false, false);
+        float x = a.x + std::round((b.x - a.x - px() * 8) * float(hi > lo ? std::clamp((v - lo) / (hi - lo), 0., 1.) : 0));
+        mc::stone(dl, {x, a.y}, {x + px() * 8, b.y}, hot, true);
+        char number[64];
+        std::snprintf(number, sizeof(number), format, v);
+        std::string text = name.empty() ? number : name + ": " + number;
+        ImVec2 z = mc::measure(text);
+        mc::say(dl, {std::round((a.x + b.x - z.x) * .5f), std::round((a.y + b.y - z.y) * .5f + px() * .5f)}, mc::White, text);
+    }
     return changed;
+}
+
+// "%d" for the slider above, which holds a double: "%d%%" becomes "%.0f%%".
+std::string wholeFormat(std::string format) {
+    for (std::size_t i = 0; i < format.size(); ++i) {
+        if (format[i] != '%') continue;
+        if (i + 1 < format.size() && format[i + 1] == '%') { ++i; continue; }
+        std::size_t end = format.find_first_not_of("-+ #0123456789", i + 1);
+        std::size_t type = format.find_first_not_of("hljzt", end);
+        if (end == std::string::npos || type == std::string::npos || !std::strchr("diu", format[type])) return "%.0f";
+        return format.replace(end, type - end + 1, ".0f");
+    }
+    return "%.0f";
 }
 
 // ------------------------------------------------------------------ JSON config editor
@@ -686,13 +749,10 @@ bool editValue(Column const& c, Json& value, EditContext const& ctx, std::string
             ImGui::SetNextItemWidth(width);
             bool moved;
             if (integer) {
-                int n = int(std::llround(std::clamp(v, lo, hi))), a = int(std::ceil(lo)), b = int(std::floor(hi));
-                ImGui::PushStyleColor(ImGuiCol_FrameBg, mc::v4(mc::rgb(0x202020)));
-                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {s(8), std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f) - px()});
-                moved = ImGui::SliderInt("##number", &n, a, b, safeFormat(format, true).c_str());
-                ImGui::PopStyleVar();
-                ImGui::PopStyleColor();
-                v = n;
+                double a = std::ceil(lo), b = std::floor(hi);
+                v     = std::round(std::clamp(v, a, b));
+                moved = slider("##number", v, a, b, wholeFormat(safeFormat(format, true)).c_str());
+                v     = std::round(v);
             } else moved = slider("##number", v, lo, hi, safeFormat(format.empty() ? "%.3g" : format, false).c_str());
             if (moved) {
                 if (step > 0) v = std::clamp(lo + std::round((v - lo) / step) * step, lo, hi);
@@ -815,7 +875,7 @@ void configPage(ImVec2 a, ImVec2 b) {
     mc::well(dl, {a.x - s(16), top}, {b.x + s(16), b.y});
     ImGui::SetCursorScreenPos({a.x, top + s(6)});
     ImGui::BeginChild("options", {b.x - a.x, b.y - top - s(10)});
-    Column column = centered(s(900));
+    Column column = centered(px() * 340);
     if (!mod) {
         ImGui::SetCursorPosX(column.x0);
         mc::text(i18n::tr("MODが見つかりません。"), mc::Gray);
@@ -835,156 +895,421 @@ void configPage(ImVec2 a, ImVec2 b) {
     ImGui::EndChild();
 }
 
-// Settings registered by the mod itself through ModMenuApi. Values are read
-// and written through its callbacks as they change.
-void apiPage(ImVec2 a, ImVec2 b) {
-    auto* mod = selection();
-    auto* dl  = ImGui::GetWindowDrawList();
-    auto  screen = mod ? api::screen(mod->manifestName) : std::nullopt;
-    float top = a.y;
-    if (screen && screen->categories.size() > 1) {
-        std::vector<std::string> names;
-        for (auto const& c : screen->categories) names.push_back(c.id == "general" && c.title.empty() ? i18n::tr("一般") : c.title);
-        apiCategory = std::clamp(apiCategory, 0, int(names.size()) - 1);
-        tabs(a, b, names, apiCategory);
-        top += mc::buttonHeight() + s(10);
-    }
-    mc::well(dl, {a.x - s(16), top}, {b.x + s(16), b.y});
-    ImGui::SetCursorScreenPos({a.x, top + s(6)});
-    ImGui::BeginChild("api-options", {b.x - a.x, b.y - top - s(10)});
-    Column c = centered(s(900));
-    if (!mod || !screen) {
-        ImGui::SetCursorPosX(c.x0);
-        mc::text(i18n::tr("このMODの設定画面は利用できません。"), mc::Gray);
-    } else if (screen->failed) {
-        ImGui::SetCursorPosX(c.x0);
-        mc::text(i18n::tr("このMODの設定画面でエラーが起きたため、表示を止めました。"), mc::Off, nullptr, c.width);
-    } else {
-        auto const& category = screen->categories[std::size_t(std::clamp(apiCategory, 0, int(screen->categories.size()) - 1))];
-        bool ok = true;
-        for (auto const& o : category.options) {
-            if (!ok) break;
-            using Kind = api::Option::Kind;
-            if (o.kind == Kind::Header) { groupTitle(c, o.label); continue; }
-            optionRow(c, o.id.c_str(), o.label, {}, o.tooltip, [&](float width) {
-                switch (o.kind) {
-                case Kind::Bool: {
-                    bool v{};
-                    if (!(ok = api::getBool(o, v))) return;
-                    if (onOff("##b", v, width)) ok = api::setBool(o, v);
-                    break;
-                }
-                case Kind::Int: {
-                    std::int64_t v{};
-                    if (!(ok = api::getInt(o, v))) return;
-                    ImGui::SetNextItemWidth(width);
-                    bool moved;
-                    if (o.imin < o.imax) {
-                        double d = double(v);
-                        moved = slider("##i", d, double(o.imin), double(o.imax), "%.0f");
-                        v = std::clamp<std::int64_t>(std::llround(d), o.imin, o.imax);
-                    } else {
-                        pushInputStyle();
-                        moved = ImGui::InputScalar("##i", ImGuiDataType_S64, &v);
-                        popInputStyle();
-                    }
-                    if (moved) ok = api::setInt(o, v);
-                    break;
-                }
-                case Kind::Float: {
-                    double v{};
-                    if (!(ok = api::getFloat(o, v))) return;
-                    ImGui::SetNextItemWidth(width);
-                    if (slider("##f", v, o.fmin, o.fmax, safeFormat(o.format, false).c_str())) {
-                        if (o.step > 0) v = std::clamp(o.fmin + std::round((v - o.fmin) / o.step) * o.step, o.fmin, o.fmax);
-                        ok = api::setFloat(o, v);
-                    }
-                    break;
-                }
-                case Kind::String: {
-                    auto& text = apiText[mod->manifestName + "/" + o.id];
-                    ImGui::SetNextItemWidth(width);
-                    pushInputStyle();
-                    std::vector<char> buffer(o.maxBytes + 1, 0);
-                    std::memcpy(buffer.data(), text.data(), std::min<std::size_t>(text.size(), o.maxBytes));
-                    bool edited = ImGui::InputText("##s", buffer.data(), o.maxBytes);
-                    bool active = ImGui::IsItemActive();
-                    popInputStyle();
-                    if (edited) { text = buffer.data(); ok = api::setString(o, text); }
-                    else if (!active) ok = api::getString(o, text);
-                    graphics::noteText(text);
-                    break;
-                }
-                case Kind::Enum: {
-                    std::int64_t v{};
-                    if (!(ok = api::getInt(o, v))) return;
-                    auto n = std::int64_t(o.choices.size());
-                    auto shown = v >= 0 && v < n ? o.choices[std::size_t(v)] : std::to_string(v);
-                    if (mc::cycle("##e", "", shown, mc::White, {width, 0})) ok = api::setInt(o, ((v + 1) % n + n) % n);
-                    else if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) ok = api::setInt(o, ((v - 1) % n + n) % n);
-                    break;
-                }
-                case Kind::Button:
-                    if (mc::button("##a", o.label, {width, 0})) ok = api::click(o);
-                    break;
-                default: break;
-                }
-            });
+std::optional<api::Screen> apiScreen(Mod const& mod) {
+    if (!apiKeysOnly) return api::shown(mod.manifestName);
+    auto keys = hub::keys(mod.manifestName);
+    if (!keys) return std::nullopt;
+    api::Screen screen;
+    screen.categories.push_back(std::move(*keys));
+    return screen;
+}
+
+// "LEFT_CONTROL,C" -> "Left Ctrl + C"
+std::string prettyKeys(std::string const& chord) {
+    if (chord.empty()) return i18n::tr("なし");
+    std::string result;
+    std::istringstream parts(chord);
+    for (std::string part; std::getline(parts, part, ',');) {
+        std::string side;
+        if (part.starts_with("LEFT_") && part != "LEFT_BRACKET") { side = i18n::tr("左"); part.erase(0, 5); }
+        else if (part.starts_with("RIGHT_") && part != "RIGHT_BRACKET") { side = i18n::tr("右"); part.erase(0, 6); }
+        std::string name;
+        if (part == "BUTTON_1") name = i18n::tr("左クリック");
+        else if (part == "BUTTON_2") name = i18n::tr("右クリック");
+        else if (part == "BUTTON_3") name = i18n::tr("中クリック");
+        else if (part == "CONTROL") name = "Ctrl";
+        else {
+            if (part.starts_with("KP_")) part = "NUM " + part.substr(3);
+            for (std::size_t i = 0; i < part.size(); ++i) {
+                bool first = i == 0 || part[i - 1] == '_' || part[i - 1] == ' ';
+                name += part[i] == '_' ? ' ' : first ? part[i] : char(std::tolower(static_cast<unsigned char>(part[i])));
+            }
         }
+        result += (result.empty() ? "" : " + ") + side + name;
+    }
+    return result;
+}
+
+// ------------------------------------------------------------------ assigning a key: the window procedure hands
+// over what is pressed (feedKey) until everything is released again.
+struct {
+    std::string key;               // name in Harness, empty: nothing is being assigned
+    std::vector<unsigned> chord;   // in the order they went down
+    std::set<unsigned> held;
+    bool done{}, cancelled{};
+} capture;
+void endCapture() { capture = {}; }
+
+bool parseColor(std::string const& text, ImVec4& color) {
+    if (text.size() != 7 && text.size() != 9) return false;
+    if (text[0] != '#' || !std::all_of(text.begin() + 1, text.end(), [](unsigned char c) { return std::isxdigit(c); })) return false;
+    auto v = std::stoul(text.substr(1), nullptr, 16);
+    if (text.size() == 7) v |= 0xFF000000ul;
+    color = {((v >> 16) & 0xFF) / 255.f, ((v >> 8) & 0xFF) / 255.f, (v & 0xFF) / 255.f, ((v >> 24) & 0xFF) / 255.f};
+    return true;
+}
+std::string writeColor(ImVec4 const& c, bool alpha) {
+    auto b = [](float v) { return unsigned(std::clamp(int(std::lround(v * 255)), 0, 255)); };
+    return alpha ? std::format("#{:02X}{:02X}{:02X}{:02X}", b(c.w), b(c.x), b(c.y), b(c.z)) : std::format("#{:02X}{:02X}{:02X}", b(c.x), b(c.y), b(c.z));
+}
+
+// One step of a slider this wide would be many numbers: those are typed.
+bool ranged(api::Option const& o) { return o.imin < o.imax && double(o.imax) - double(o.imin) <= 1000; }
+// Drawn as one button with its name in it. The rest has its name on the left.
+bool isButton(api::Option const& o) {
+    using Kind = api::Option::Kind;
+    return o.kind == Kind::Bool || o.kind == Kind::Enum || o.kind == Kind::Button || (o.kind == Kind::Int && ranged(o)) || (o.kind == Kind::Float && !(o.fmin == o.fmax && !o.hub.empty()));
+}
+// The longest text the button can get, so that it does not change its size with the value.
+std::string longest(api::Option const& o) {
+    using Kind = api::Option::Kind;
+    if (o.kind == Kind::Button) return o.label;
+    std::string value = o.kind == Kind::Bool ? i18n::tr("オフ") : "0000";
+    for (auto const& c : o.choices) if (mc::measure(c).x > mc::measure(value).x) value = c;
+    return o.label + ": " + value;
+}
+
+// The control of an option. false: a callback of the mod faulted.
+bool apiControl(Mod const& mod, api::Option const& o, float width) {
+    using Kind = api::Option::Kind;
+    auto right = [&](float w) { ImGui::SetCursorPosX(ImGui::GetCursorPosX() + width - w); return w; };
+    switch (o.kind) {
+    case Kind::Bool: {
+        bool v{};
+        if (!api::getBool(o, v)) return false;
+        return !mc::cycle("##b", o.label, v ? i18n::tr("オン") : i18n::tr("オフ"), mc::White, {width, 0}) || api::setBool(o, !v);
+    }
+    case Kind::Int: {
+        std::int64_t v{};
+        if (!api::getInt(o, v)) return false;
+        bool moved;
+        if (ranged(o)) {
+            double d = double(v);
+            ImGui::SetNextItemWidth(width);
+            moved = slider("##i", d, double(o.imin), double(o.imax), "%.0f", o.label);
+            v = std::clamp<std::int64_t>(std::llround(d), o.imin, o.imax);
+        } else {
+            ImGui::SetNextItemWidth(right(s(120)));
+            pushInputStyle();
+            moved = ImGui::InputScalar("##i", ImGuiDataType_S64, &v);
+            popInputStyle();
+            if (o.imin < o.imax) v = std::clamp(v, o.imin, o.imax);
+        }
+        return !moved || api::setInt(o, v);
+    }
+    case Kind::Float: {
+        double v{};
+        if (!api::getFloat(o, v)) return false;
+        bool moved;
+        if (o.fmin == o.fmax && !o.hub.empty()) {   // without limits
+            ImGui::SetNextItemWidth(right(s(120)));
+            pushInputStyle();
+            moved = ImGui::InputScalar("##f", ImGuiDataType_Double, &v, nullptr, nullptr, "%.3f");
+            popInputStyle();
+        } else {
+            ImGui::SetNextItemWidth(width);
+            moved = slider("##f", v, o.fmin, o.fmax, safeFormat(o.format, false).c_str(), o.label);
+            if (moved && o.step > 0) v = std::clamp(o.fmin + std::round((v - o.fmin) / o.step) * o.step, o.fmin, o.fmax);
+        }
+        return !moved || api::setFloat(o, v);
+    }
+    case Kind::Enum: {
+        std::int64_t v{};
+        if (!api::getInt(o, v)) return false;
+        auto n = std::int64_t(o.choices.size());
+        auto shown = v >= 0 && v < n ? o.choices[std::size_t(v)] : std::to_string(v);
+        int step = mc::cycle("##e", o.label, shown, mc::White, {width, 0}) ? 1 : ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right) ? -1 : 0;
+        std::string all = o.tooltip.empty() ? "" : o.tooltip + "\n";
+        for (std::int64_t i = 0; i < n; ++i) all += (i ? "\n" : "") + std::string(i == v ? "> " : "   ") + o.choices[std::size_t(i)];
+        mc::tooltip(all);
+        return !step || api::setInt(o, ((v + step) % n + n) % n);
+    }
+    case Kind::Button: return !mc::button("##a", o.label, {width, 0}) || api::click(o);
+    case Kind::String: {
+        auto refuse = [&](bool taken) { notice = taken ? "" : i18n::tr("このキーは、ここからは変更できません。"); };
+        if (o.isKey) {
+            bool  active = capture.key == o.hub;
+            float side = mc::buttonHeight(), w = width - side - s(4);
+            if (active && capture.done) {
+                auto chord = capture.cancelled ? std::string() : hub::keyNames(capture.chord);
+                endCapture();
+                if (!chord.empty()) refuse(hub::setText(o, chord));
+            } else if (active) {
+                auto now = hub::keyNames(capture.chord);
+                mc::button("##key", "> " + (now.empty() ? prettyKeys(o.value) : prettyKeys(now)) + " <", {w, 0}, true, mc::rgb(0xFFFF55));   // as Java's key settings
+            } else {
+                if (mc::button("##key", prettyKeys(o.value), {w, 0}, true, !o.description.empty() ? mc::Off : mc::White)) {
+                    capture = {};
+                    capture.key = o.hub;
+                    notice.clear();
+                }
+                mc::tooltip((o.description.empty() ? "" : i18n::tr("重複: ") + o.description + "\n") + i18n::tr("クリックしてキーを押す（Escで取り消し）"));
+            }
+            ImGui::SameLine(0, s(4));
+            if (o.value.empty()) ImGui::Dummy({side, side});
+            else {
+                if (mc::glyphButton("clear", side, mc::cross)) refuse(hub::setText(o, ""));
+                mc::tooltip(i18n::tr("割り当てを解除"));
+            }
+            return true;
+        }
+        auto&  text = apiText[mod.manifestName + "/" + o.id];
+        ImVec4 color;
+        bool   ok = true;
+        if (parseColor(text, color)) {
+            float side = mc::buttonHeight();
+            auto  a = ImGui::GetCursorScreenPos();
+            if (ImGui::InvisibleButton("##swatch", {side, side})) ImGui::OpenPopup("##picker");
+            auto* dl = ImGui::GetWindowDrawList();
+            ImVec2 b{a.x + side, a.y + side};
+            dl->AddRectFilled(a, b, ImGui::IsItemHovered() ? mc::White : mc::Gray);
+            ImGui::RenderColorRectWithAlphaCheckerboard(dl, {a.x + px(), a.y + px()}, {b.x - px(), b.y - px()}, ImGui::ColorConvertFloat4ToU32(color), s(8), {0, 0});
+            mc::tooltip(i18n::tr("色を選ぶ"));
+            if (ImGui::BeginPopup("##picker")) {
+                bool alpha = text.size() == 9;
+                ImGui::SetNextItemWidth(s(260));
+                if (ImGui::ColorPicker4("##color", &color.x, (alpha ? ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreviewHalf : ImGuiColorEditFlags_NoAlpha) | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs)) {
+                    text = writeColor(color, alpha);
+                    ok   = api::setString(o, text);
+                }
+                ImGui::EndPopup();
+            }
+            ImGui::SameLine(0, s(4));
+            width -= side + s(4);
+        }
+        ImGui::SetNextItemWidth(width);
+        pushInputStyle();
+        std::vector<char> buffer(o.maxBytes + 1, 0);
+        std::memcpy(buffer.data(), text.data(), std::min<std::size_t>(text.size(), o.maxBytes));
+        bool edited = ImGui::InputText("##s", buffer.data(), o.maxBytes);
+        bool active = ImGui::IsItemActive();
+        // Harness: when it is complete, not at every letter.
+        bool commit = o.hub.empty() ? edited : ImGui::IsItemDeactivatedAfterEdit();
+        popInputStyle();
+        if (edited) text = buffer.data();
+        if (commit) ok = api::setString(o, text);
+        else if (!edited && !active && !ImGui::IsPopupOpen("##picker")) ok = api::getString(o, text);
+        graphics::noteText(text);
+        return ok;
+    }
+    default: return true;
+    }
+}
+
+// A button in the two columns, or a line with its name on the left, as Java's key settings. The description is the tooltip.
+bool apiRow(Mod const& mod, api::Option const& o, Grid& grid) {
+    bool  button = isButton(o);
+    float width  = grid.next(!button || !Grid::fits(longest(o)));
+    ImGui::PushID(o.id.c_str());
+    bool ok = true;
+    if (button) {
+        ImVec2 a = ImGui::GetCursorScreenPos(), b{a.x + width, a.y + mc::buttonHeight()};
+        ok = apiControl(mod, o, width);
+        if (o.kind != api::Option::Kind::Enum && ImGui::IsMouseHoveringRect(a, b)) mc::tooltip(o.tooltip);
+    } else {
+        float  ctrlW = px() * (o.isKey ? 118 : 130), textW = width - ctrlW - px() * 6;
+        ImVec2 a     = ImGui::GetCursorScreenPos();
+        auto   label = mc::fit(mc::body(), o.label, textW);
+        mc::say(ImGui::GetWindowDrawList(), {a.x, a.y + std::round((mc::buttonHeight() - mc::body()->FontSize) * .5f + px() * .5f)}, mc::White, label);
+        ImGui::Dummy({textW, mc::buttonHeight()});
+        mc::tooltip((label == o.label ? "" : o.label + "\n") + (o.isKey ? std::string() : o.tooltip));
+        ImGui::SetCursorScreenPos({a.x + width - ctrlW, a.y});
+        ok = apiControl(mod, o, ctrlW);
+    }
+    ImGui::PopID();
+    return ok;
+}
+
+std::string tabTitle(api::Category const& c) { return c.id == "general" && c.title.empty() ? i18n::tr("一般") : c.title; }
+
+// A tab like those of Java's world creation screen: open at the bottom and underlined when it is the current one.
+bool javaTab(char const* id, std::string const& title, ImVec2 a, ImVec2 b, bool current, bool dimmed) {
+    ImGui::SetCursorScreenPos(a);
+    auto   h  = mc::hit(id, {b.x - a.x, b.y - a.y}, true);
+    auto*  dl = ImGui::GetWindowDrawList();
+    float  o  = px();
+    if (!current) a.y += o * 2;
+    ImU32 edge = current || h.hovered ? mc::White : mc::rgb(0x707070);
+    dl->AddRectFilled(a, b, current ? mc::Well : mc::rgb(0x000000, 170));
+    dl->AddRectFilled({a.x + o, a.y}, {b.x - o, a.y + o}, edge);
+    dl->AddRectFilled({a.x, a.y + o}, {a.x + o, b.y}, edge);
+    dl->AddRectFilled({b.x - o, a.y + o}, {b.x, b.y}, edge);
+    auto   text = mc::fit(mc::body(), title, b.x - a.x - o * 6);
+    float  w = mc::measure(text).x, x = std::round((a.x + b.x - w) * .5f), y = std::round((a.y + b.y - mc::body()->FontSize) * .5f + o * .5f);
+    mc::say(dl, {x, y}, dimmed ? mc::Dim : mc::White, text);
+    if (current) dl->AddRectFilled({x, b.y - o * 3}, {x + w, b.y - o * 2}, mc::White);
+    return h.pressed;
+}
+
+// Settings registered by the mod itself through ModMenuApi, or shared through Harness. Values are read
+// and written through its callbacks as they change. Tabs and a search above, the options in a list below.
+void apiPage(ImVec2 a, ImVec2 b) {
+    auto* mod    = selection();
+    auto  screen = mod ? apiScreen(*mod) : std::nullopt;
+    bool  usable = screen && !screen->failed;
+    std::string query = lower(apiQuery.data());
+    auto matches = [&](api::Category const& c, api::Option const& o) {
+        if (o.kind == api::Option::Kind::Header) return false;
+        return query.empty() || lower(tabTitle(c) + "\n" + o.group + "\n" + o.label + "\n" + o.tooltip + "\n" + o.description + "\n" + o.value + "\n" + o.id).find(query) != std::string::npos;
+    };
+    std::size_t total = 0;
+    if (usable)
+        for (auto const& c : screen->categories) total += c.options.size();
+    float top = a.y;
+    if (usable && (screen->categories.size() > 1 || total > 12)) {
+        apiCategory = std::clamp(apiCategory, 0, int(screen->categories.size()) - 1);
+        float h = px() * 24, o = px(), screenW = ImGui::GetIO().DisplaySize.x;
+        static std::string findFor;   // Ctrl+F brings the search where it is not shown by itself
+        bool wants = ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F, false);
+        if (wants) findFor = selected;
+        bool find = total > 40 || findFor == selected || !query.empty();
+        std::vector<std::string> titles;
+        std::vector<std::ptrdiff_t> counts;
+        float wanted = 0;
+        for (auto const& c : screen->categories) {
+            counts.push_back(std::count_if(c.options.begin(), c.options.end(), [&](auto const& option) { return matches(c, option); }));
+            titles.push_back(tabTitle(c) + (query.empty() ? "" : " (" + std::to_string(counts.back()) + ")"));
+            wanted += std::max(mc::measure(titles.back()).x + o * 16, o * 56) + o;
+        }
+        if (titles.size() > 1) {
+            float room = b.x - a.x, squeeze = std::min(1.f, room / wanted), x = std::round((screenW - wanted * squeeze) * .5f);
+            for (std::size_t i = 0; i < titles.size(); ++i) {
+                float w = std::floor(std::max(mc::measure(titles[i]).x + o * 16, o * 56) * squeeze / o) * o;
+                if (javaTab(("tab" + std::to_string(i)).c_str(), titles[i], {x, a.y}, {x + w, a.y + h}, query.empty() && apiCategory == int(i), !query.empty() && !counts[i])) {
+                    apiCategory = int(i);
+                    apiQuery[0] = 0;
+                    notice.clear();
+                }
+                x += w + o;
+            }
+            top += h + o * 2;
+        }
+        if (find) {
+            float w = o * 200;
+            ImGui::SetCursorScreenPos({std::round((screenW - w) * .5f), top + o * 3});
+            if (wants) ImGui::SetKeyboardFocusHere();
+            mc::field("##find", apiQuery.data(), apiQuery.size(), i18n::tr("設定を検索..."), w, ImGuiInputTextFlags_EscapeClearsAll);
+            top += mc::buttonHeight() + o * 8;
+        }
+    }
+    // The list goes across the whole screen, its rows stay in the middle.
+    float full = ImGui::GetIO().DisplaySize.x;
+    auto* dl   = ImGui::GetWindowDrawList();
+    dl->AddRectFilled({0, top}, {full, b.y}, mc::rgb(0x000000, 60));
+    mc::well(dl, {0, top}, {full, b.y});
+    ImGui::SetCursorScreenPos({0, top});
+    static std::string shownTab;   // another tab, mod or search starts at the top
+    if (auto tab = selected + "/" + (query.empty() ? std::to_string(apiCategory) : "?" + query) + (apiKeysOnly ? "k" : ""); tab != shownTab) {
+        shownTab = tab;
+        ImGui::SetNextWindowScroll({0, 0});
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {s(6), 0});
+    ImGui::BeginChild("api-options", {std::min(full, b.x + px() * 6), b.y - top});
+    float width = std::min(b.x - a.x, px() * 480);
+    auto middle = [&](std::string const& text, ImU32 ink) {
+        auto line = mc::fit(mc::body(), text, width);
+        ImGui::SetCursorPosX(std::round((full - mc::measure(line).x) * .5f));
+        mc::text(line, ink);
+    };
+    auto heading = [&](std::string const& text, ImU32 ink) {
+        ImGui::Dummy({0, px() * 8});
+        middle(text, ink);
+        ImGui::Dummy({0, px() * 3});
+    };
+    ImGui::Dummy({0, px() * 6});
+    if (!usable) {
+        ImGui::Dummy({0, px() * 8});
+        if (screen) middle(i18n::tr("このMODの設定画面でエラーが起きたため、表示を止めました。"), mc::Off);
+        else middle(i18n::tr("このMODの設定画面は利用できません。"), mc::Gray);
+    } else {
+        ImU32 const yellow = mc::rgb(0xFFFF55);
+        bool ok = true, any = false;
+        Grid grid;
+        auto title = [&](std::string const& text, ImU32 ink) { grid.end(); heading(text, ink); grid.y = ImGui::GetCursorPosY(); };
+        for (std::size_t i = 0; i < screen->categories.size() && ok; ++i) {
+            auto const& c = screen->categories[i];
+            if (query.empty() && int(i) != apiCategory) continue;
+            std::string group;
+            bool titled = query.empty();
+            for (auto const& o : c.options) {
+                if (o.kind == api::Option::Kind::Header) {
+                    if (query.empty()) { title(o.label, yellow); group.clear(); }
+                    continue;
+                }
+                if (!matches(c, o)) continue;
+                any = true;
+                if (!titled) { title(tabTitle(c), yellow); titled = true; }
+                if (query.empty() && o.group != group) {
+                    group = o.group;
+                    if (!group.empty()) title(group, mc::White); else grid.end();
+                }
+                if (!(ok = apiRow(*mod, o, grid))) break;
+            }
+        }
+        grid.end();
+        if (!any) { ImGui::Dummy({0, px() * 8}); middle(i18n::tr("一致する設定がありません。"), mc::Gray); }
         if (!ok) {
             api::markFailed(mod->manifestName);
             notice = i18n::tr("このMODの設定画面でエラーが起きたため、表示を止めました。");
         }
+        ImGui::Dummy({0, px() * 6});
     }
-    ImGui::Dummy({0, s(10)});
     ImGui::EndChild();
+    ImGui::PopStyleVar();
 }
 
 void preferencesPage(ImVec2 a, ImVec2 b) {
     mc::well(ImGui::GetWindowDrawList(), {a.x - s(16), a.y}, {b.x + s(16), b.y});
     ImGui::SetCursorScreenPos({a.x, a.y + s(6)});
     ImGui::BeginChild("preferences", {b.x - a.x, b.y - a.y - s(10)});
-    Column c       = centered(s(860));
     bool   changed = false;
-    optionRow(c,"language",i18n::tr("言語"),i18n::tr("表示言語を変更します。ゲーム追従が利用できない場合はWindowsの言語を使います。"),{},[&](float w){
-        auto const& code=preferences.language;
-        char const* name=code=="ja_JP"?"日本語":code=="en_US"?"English":code=="zh_CN"?"简体中文":i18n::tr("ゲームに合わせる");
-        if(mc::button("language-choice",name,{w,0})) {
-            preferences.language=code=="auto"?"ja_JP":code=="ja_JP"?"en_US":code=="en_US"?"zh_CN":"auto";
-            i18n::select(preferences.language);changed=true;
-        }
-    });
-    auto   flag    = [&](char const* id, char const* label, char const* description, bool& value) {
-        optionRow(c, id, label, description, {}, [&](float w) { changed |= onOff("##v", value, w); });
+    float  full    = ImGui::GetContentRegionAvail().x;
+    auto   middle  = [&](std::string const& text, ImU32 ink) {
+        auto line = mc::fit(mc::body(), text, full);
+        ImGui::SetCursorPosX(std::round((full - mc::measure(line).x) * .5f));
+        mc::text(line, ink);
     };
-    groupTitle(c,i18n::tr("メニューの接続"));
-    ImGui::SetCursorPosX(c.x0);mc::text(native::menuStatus(),mc::Gray,nullptr,c.width);
-    optionRow(c,"fallback",i18n::tr("ボタン未追加時の代替キー"),i18n::tr("初期状態はオフ。ボタンの追加を確認できない場合だけ有効です。"),{},[&](float w){
-        std::string label=preferences.fallbackKey?"F"+std::to_string(preferences.fallbackKey-VK_F1+1):i18n::tr("オフ");
-        if(mc::button("fallback-key",label,{w,0})) {
-            preferences.fallbackKey=preferences.fallbackKey==0?VK_F6:preferences.fallbackKey==VK_F10?0:preferences.fallbackKey+1;changed=true;
-        }
-    });
-    groupTitle(c, i18n::tr("一覧"));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {s(6), 0});
+    Grid grid;
+    auto title = [&](char const* text) { grid.end(); ImGui::Dummy({0, px() * 5}); middle(text, mc::White); ImGui::Dummy({0, px() * 4}); grid.y = ImGui::GetCursorPosY(); };
+    // "Name: value"; both columns when the name is long
+    auto choice = [&](char const* id, std::string const& label, std::string const& value, char const* about) {
+        float w       = grid.next(!Grid::fits(label + ": " + value));
+        bool  pressed = mc::cycle(id, label, value, mc::White, {w, 0});
+        mc::tooltip(about);
+        return pressed;
+    };
+    auto flag = [&](char const* id, char const* label, char const* about, bool& value) {
+        if (choice(id, label, value ? i18n::tr("オン") : i18n::tr("オフ"), about)) value = !value, changed = true;
+    };
+    ImGui::Dummy({0, px() * 3});
+    grid.y = ImGui::GetCursorPosY();
+    auto const& code = preferences.language;
+    if (choice("language", i18n::tr("言語"), code == "ja_JP" ? "日本語" : code == "en_US" ? "English" : code == "zh_CN" ? "简体中文" : i18n::tr("ゲームに合わせる"), i18n::tr("表示言語を変更します。ゲーム追従が利用できない場合はWindowsの言語を使います。"))) {
+        preferences.language = code == "auto" ? "ja_JP" : code == "ja_JP" ? "en_US" : code == "en_US" ? "zh_CN" : "auto";
+        i18n::select(preferences.language);
+        changed = true;
+    }
+    if (pendingScale < 0) pendingScale = float(preferences.scale);
+    double scale = pendingScale;
+    ImGui::SetNextItemWidth(grid.next(false));
+    if (slider("##scale", scale, .75, 1.75, "%.2f", i18n::tr("表示サイズ"))) pendingScale = float(scale);
+    if (ImGui::IsItemDeactivatedAfterEdit()) preferences.scale = pendingScale, changed = true;
+    mc::tooltip(i18n::tr("ドラッグを離したときに反映します。"));
+    title(i18n::tr("一覧"));
     flag("libs", i18n::tr("ライブラリを表示"), i18n::tr("他のMODが使う前提MODも一覧に出します。"), preferences.libraries);
     flag("disabled", i18n::tr("無効なMODを表示"), i18n::tr("無効にしたMODも一覧に残します。"), preferences.disabled);
     flag("unloaded", i18n::tr("未ロードのMODを表示"), i18n::tr("読み込まれていないMODも一覧に出します。"), preferences.unloaded);
-    flag("badges", i18n::tr("ラベルを表示"), i18n::tr("名前の下に Update・Disabled・LeviLamina などを表示します。"), preferences.badges);
-    groupTitle(c, i18n::tr("検索と操作"));
+    flag("badges", i18n::tr("ラベルを表示"), i18n::tr("名前の横に更新・無効・LeviLamina などを表示します。"), preferences.badges);
     flag("search", i18n::tr("説明文も検索"), i18n::tr("MOD名に加えて説明文からも探します。"), preferences.searchDescriptions);
     flag("remember", i18n::tr("選んだMODを記憶"), i18n::tr("次に開いたとき前回のMODを選んだ状態にします。"), preferences.remember);
-    groupTitle(c, i18n::tr("画面"));
-    if (pendingScale < 0) pendingScale = float(preferences.scale);
-    optionRow(c, "scale", i18n::tr("表示サイズ"), i18n::tr("ドラッグを離したときに反映します。"), {}, [&](float w) {
-        double v = pendingScale;
-        ImGui::SetNextItemWidth(w);
-        if (slider("##scale", v, .75, 1.75, "%.2f")) pendingScale = float(v);
-        if (ImGui::IsItemDeactivatedAfterEdit()) {
-            preferences.scale = pendingScale;
-            changed           = true;
-        }
-    });
-    optionRow(c, "keys", i18n::tr("操作"), i18n::tr("Mods ボタンで開きます。上下キーで選択、Enterで設定、Ctrl+Fで検索、Escで戻ります。ダブルクリックでも設定を開けます。"), {}, [](float) {});
+    flag("extras", i18n::tr("詳細にキーやコマンドも出す"), i18n::tr("MODのキー、コマンド、種類、フォルダーなど、Java版のMod Menuにない項目も詳細に出します。"), preferences.extras);
+    title(i18n::tr("メニューの接続"));
+    if (choice("fallback", i18n::tr("ボタン未追加時の代替キー"), preferences.fallbackKey ? "F" + std::to_string(preferences.fallbackKey - VK_F1 + 1) : i18n::tr("オフ"), i18n::tr("初期状態はオフ。ボタンの追加を確認できない場合だけ有効です。")))
+        preferences.fallbackKey = preferences.fallbackKey == 0 ? VK_F6 : preferences.fallbackKey == VK_F10 ? 0 : preferences.fallbackKey + 1, changed = true;
+    grid.end();
+    middle(native::menuStatus(), mc::Gray);
+    ImGui::PopStyleVar();
     if (changed) persist();
     ImGui::EndChild();
 }
@@ -1001,14 +1326,15 @@ void openFiles(Mod const& mod) {
     notice.clear();
 }
 // What the configure button does, most specific first: the mod's own menu
-// (API), a screen it registered (API), its menu hotkey ("open"), then its
-// JSON files.
+// (API), a screen it registered (API), its menu hotkey ("open"),
+// what it shares through Harness, then its JSON files.
 enum class ConfigAction { None, External, Screen, Hotkey, Files };
 ConfigAction configAction(Mod const& mod) {
     if (api::hasExternal(mod.manifestName)) return ConfigAction::External;
     if (api::screen(mod.manifestName)) return ConfigAction::Screen;
     if (mod.configDisabled) return ConfigAction::None;
     if (mod.open.is_object() && mod.open.contains("hotkey")) return ConfigAction::Hotkey;
+    if (hub::screen(mod.manifestName)) return ConfigAction::Screen;
     return mod.configs.empty() ? ConfigAction::None : ConfigAction::Files;
 }
 // The mod's menu hotkey. Bindings can change, so they are read from the
@@ -1042,6 +1368,15 @@ std::string openLabel(Mod const& mod) {
     return i18n::tr("MODのメニューを開く");
 }
 std::vector<std::function<void()>> afterClose;
+// The page made of what the selected mod registered or shares; keysOnly: just its keys.
+void showOptions(bool keysOnly) {
+    page = Page::Api;
+    apiKeysOnly = keysOnly;
+    apiCategory = 0;
+    apiQuery[0] = 0;
+    apiText.clear();
+    notice.clear();
+}
 void configure(Mod const& mod) {
     switch (configAction(mod)) {
     case ConfigAction::External: {
@@ -1053,10 +1388,7 @@ void configure(Mod const& mod) {
         break;
     }
     case ConfigAction::Screen:
-        page = Page::Api;
-        apiCategory = 0;
-        apiText.clear();
-        notice.clear();
+        showOptions(false);
         break;
     case ConfigAction::Hotkey: {
         keys::Chord chord;
@@ -1078,9 +1410,18 @@ void runCommand(Command const& c) {
 void openConfiguration(Mod const& mod) { configure(mod); }
 void modRow(Mod const& mod, float width) {
     auto*  dl     = ImGui::GetWindowDrawList();
-    float  iconS  = std::round(s(40));
+    // Rows are one GUI scale smaller than the rest, letters and all, where that can still be read.
+    struct Smaller {
+        float before = unit;
+        Smaller(bool wanted) {
+            auto* small = static_cast<ImFont*>(graphics::smallFont());
+            if (wanted && small) { mc::inUse = small; unit -= 1; }
+        }
+        ~Smaller() { mc::inUse = nullptr; unit = before; }
+    } smaller(unit >= 3);
+    float  iconS  = px() * 32;
     float  lineH  = mc::body()->FontSize;
-    float  height = std::max(iconS + s(10), s(4) + lineH + s(4) + tagHeight() + s(3) + lineH + s(6));
+    float  height = iconS + px() * 4;
     float  indent = mod.parent.empty() ? 0 : s(18);
     ImVec2 p      = ImGui::GetCursorScreenPos();
     ImGui::PushID(mod.id.c_str());
@@ -1107,32 +1448,25 @@ void modRow(Mod const& mod, float width) {
     } else if (hovered) dl->AddRectFilled(a, b, mc::rgb(0xFFFFFF, 22));
     if (indent > 0) dl->AddRectFilled({p.x + s(7), p.y}, {p.x + s(7) + px(), p.y + height * .5f}, mc::rgb(0x808080));
 
-    ImVec2 ip{a.x + s(5), a.y + s(5)};
+    ImVec2 ip{a.x + px() * 2, a.y + px() * 2};
     drawIcon(dl, mod, ip, iconS);
-    float tx = ip.x + iconS + s(8), right = b.x - s(6);
+    float tx = ip.x + iconS + px() * 3, right = b.x - px() * 3;
     dl->PushClipRect(a, {right, b.y}, true);
-    // Line 1: name and version.
-    float y    = a.y + s(4);
+    // The name with its badges, then the description.
+    float y    = ip.y + px();
     auto  name = mc::fit(mc::body(), mod.name, (right - tx) * .7f);
     mc::say(dl, {tx, y}, mod.enabled ? mc::White : mc::Gray, name);
-    if (!mod.version.empty()) {
-        float vx = tx + mc::measure(name).x + s(8);
-        mc::say(dl, {vx, y}, mc::Dim, mc::fit(mc::body(), mod.version, std::max(0.f, right - vx)));
-    }
-    y += lineH + s(4);
-    // Line 2: chips. Line 3: description (two lines when there are no chips).
-    auto tags = preferences.badges ? tagsFor(mod) : std::vector<Tag>{};
-    if (!tags.empty()) {
-        drawTags(dl, tags, {tx, y}, right);
-        y += tagHeight() + s(3);
-    }
+    if (preferences.badges) drawTags(dl, tagsFor(mod), {tx + mc::measure(name).x + px() * 2, y - px() * 2}, right);
+    y += lineH + px() * 2;
     auto desc = descriptionFor(mod);
     std::replace(desc.begin(), desc.end(), '\n', ' ');
-    if (!tags.empty()) mc::say(dl, {tx, y}, mc::Dim, mc::fit(mc::body(), desc, right - tx));
-    else {
-        dl->PushClipRect({tx, y}, {right, std::min(b.y - s(2), y + lineH * 2 + s(2))}, true);
-        mc::say(dl, mc::body(), lineH, {tx, y}, mc::Dim, desc.c_str(), right - tx);
-        dl->PopClipRect();
+    tx += px() * 3;
+    {
+        auto const* end   = desc.c_str() + desc.size();
+        auto const* first = mc::body()->CalcWordWrapPositionA(1.f, desc.c_str(), end, right - tx);
+        mc::say(dl, {tx, y}, mc::Dim, std::string(desc.c_str(), first));
+        while (*first == ' ') ++first;
+        mc::say(dl, {tx, y + lineH + px()}, mc::Dim, mc::fit(mc::body(), std::string(first, end), right - tx));
     }
     dl->PopClipRect();
 }
@@ -1145,7 +1479,7 @@ void modList(ImVec2 a, ImVec2 b) {
     mc::field("##query", query.data(), query.size(), i18n::tr("MODを検索..."), width - side - s(6));
     ImGui::SameLine(0, s(6));
     if (mc::glyphButton("filters", side, mc::funnel, showFilters)) showFilters = !showFilters;
-    mc::tooltip(i18n::tr("並び替えと絞り込み"));
+    mc::tooltip(i18n::tr("並び替え・絞り込み"));
     float y = a.y + side + s(8);
     if (showFilters) {
         // Cycling buttons, two per row.
@@ -1165,8 +1499,10 @@ void modList(ImVec2 a, ImVec2 b) {
         if (mc::cycle("dis", i18n::tr("無効なMOD"), preferences.disabled ? i18n::tr("表示") : i18n::tr("非表示"), preferences.disabled ? mc::On : mc::Off, {half, side})) preferences.disabled = !preferences.disabled, changed = true;
         at(3);
         if (mc::cycle("unl", i18n::tr("未ロード"), preferences.unloaded ? i18n::tr("表示") : i18n::tr("非表示"), preferences.unloaded ? mc::On : mc::Off, {half, side})) preferences.unloaded = !preferences.unloaded, changed = true;
+        at(4);
+        if (mc::cycle("badges", i18n::tr("ラベル"), preferences.badges ? i18n::tr("表示") : i18n::tr("非表示"), preferences.badges ? mc::On : mc::Off, {half, side})) preferences.badges = !preferences.badges, changed = true;
         if (changed) persist();
-        y += (side + s(6)) * 2 + s(2);
+        y += (side + s(6)) * 3 + s(2);
     }
     auto visible = visibleMods();
     mc::say(dl, {a.x, y}, mc::White, std::to_string(visible.size()) + i18n::tr(" 個のMODを表示中") + (visible.size() != catalog.size() ? i18n::tr("（全 ") + std::to_string(catalog.size()) + i18n::tr(" 個）") : ""));
@@ -1191,7 +1527,7 @@ void modList(ImVec2 a, ImVec2 b) {
 // ------------------------------------------------------------------ details (right)
 void label(std::string const& title) {
     ImGui::Dummy({0, s(8)});
-    mc::text(title, mc::Gray);
+    mc::text(title, mc::White);
 }
 
 // ------------------------------------------------------------------ README (Markdown)
@@ -1213,6 +1549,15 @@ std::string stripTags(std::string const& line) {
             else if (tag.starts_with("http://") || tag.starts_with("https://")) out += line.substr(i, close - i + 1);  // autolink, kept
             i = close + 1;
             continue;
+        }
+        if (line[i] == '&') {
+            static constexpr std::pair<std::string_view, char> entities[]{{"&nbsp;", ' '}, {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&#39;", '\''}};
+            auto found = std::find_if(std::begin(entities), std::end(entities), [&](auto const& e) { return line.compare(i, e.first.size(), e.first) == 0; });
+            if (found != std::end(entities)) {
+                out += found->second;
+                i += found->first.size();
+                continue;
+            }
         }
         out += line[i++];
     }
@@ -1332,7 +1677,7 @@ void flow(std::vector<Run> const& runs, float width, ImU32 ink, ImFont* font = n
     font = font ? font : mc::body();
     auto* dl = ImGui::GetWindowDrawList();
     ImVec2 origin = ImGui::GetCursorScreenPos();
-    float lineH = font->FontSize + s(3), x = 0, y = 0;
+    float lineH = font->FontSize + px(), x = 0, y = 0;
     bool windowHovered = ImGui::IsWindowHovered();
     auto place = [&](std::string const& piece, Run const& run) {
         if (piece == "\n") { x = 0; y += lineH; return; }
@@ -1608,20 +1953,16 @@ void details(ImVec2 a, ImVec2 b) {
         return;
     }
     // Header: icon, name with tags, version, author, configure button.
-    float iconS = std::round(s(64)), side = mc::buttonHeight();
+    float iconS = px() * 32, side = mc::buttonHeight();
     drawIcon(dl, *mod, a, iconS);
     float tx = a.x + iconS + s(10), right = b.x - side - s(10);
-    // Name + version, then author, then the chips on their own line.
+    // Name with its badges, version, author: three lines beside the icon.
+    float line = mc::body()->FontSize + px() * 2, ly = a.y + px();
     auto  name = mc::fit(mc::strong(), mod->name, (right - tx) * .7f);
-    mc::say(dl, {tx, a.y - s(2)}, mc::White, name, mc::strong());
-    if (!mod->version.empty()) {
-        float vx = tx + mc::measure(name, mc::strong()).x + s(8);
-        mc::say(dl, {vx, a.y - s(2)}, mc::Dim, mc::fit(mc::body(), mod->version, std::max(0.f, right - vx)));
-    }
-    float ly = a.y - s(2) + mc::body()->FontSize + s(2);
-    mc::say(dl, {tx, ly}, mc::Dim, mc::fit(mc::body(), i18n::tr("作者: ") + (mod->author.empty() ? std::string(i18n::tr("不明")) : mod->author), right - tx));
-    ly += mc::body()->FontSize + s(4);
-    if (preferences.badges) drawTags(dl, tagsFor(*mod), {tx, ly}, right);
+    mc::say(dl, {tx, ly}, mc::White, name, mc::strong());
+    if (preferences.badges) drawTags(dl, tagsFor(*mod), {tx + mc::measure(name, mc::strong()).x + px() * 2, ly - px() * 2}, right);
+    if (!mod->version.empty()) mc::say(dl, {tx, ly + line}, mc::Dim, mc::fit(mc::body(), "v" + mod->version, right - tx));
+    mc::say(dl, {tx, ly + line * 2}, mc::Dim, mc::fit(mc::body(), i18n::tr("作者: ") + (mod->author.empty() ? std::string(i18n::tr("不明")) : mod->author), right - tx));
 
     ImGui::SetCursorScreenPos({b.x - side, a.y});
     auto action = configAction(*mod);
@@ -1683,22 +2024,42 @@ void details(ImVec2 a, ImVec2 b) {
         if (!status.url.empty()) linkText("release", i18n::tr("配布ページを開く"), status.url);
         ImGui::Unindent(s(12));
     }
+    // The page reads like that of the Java Mod Menu; what Java does not have there is an option.
     // The mod's own menu and its settings files, when both exist.
-    if (action == ConfigAction::Hotkey || action == ConfigAction::External) {
+    bool sharedScreen = action == ConfigAction::Screen && !api::screen(mod->manifestName) && !mod->configs.empty();
+    if (preferences.extras && (action == ConfigAction::Hotkey || action == ConfigAction::External || sharedScreen)) {
         label(i18n::tr("設定:"));
         ImGui::Indent(s(12));
         std::string key;
         keys::Chord chord;
         std::string error;
         if (action == ConfigAction::Hotkey && openChord(*mod, chord, error)) key = "  (" + chord.text + ")";
-        if (mc::button("open-menu", openLabel(*mod) + key)) configure(*mod);
-        if (!mod->configs.empty() && !mod->configDisabled) {
+        if (mc::button("open-menu", sharedScreen ? std::string(i18n::tr("このMODの設定を開く")) : openLabel(*mod) + key)) configure(*mod);
+        if (action != ConfigAction::Screen && hub::screen(mod->manifestName)) {   // the mod has a screen of its own: this is the other way
+            ImGui::SameLine(0, s(6));
+            if (mc::button("open-shared", i18n::tr("ModMenuで編集"))) showOptions(false);
+        } else if (!mod->configs.empty() && !mod->configDisabled) {
             ImGui::SameLine(0, s(6));
             if (mc::button("open-files", i18n::tr("設定ファイルを編集"))) openFiles(*mod);
         }
         ImGui::Unindent(s(12));
     }
-    if (!mod->commands.empty()) {
+    // Keys shared through Harness, from every mod whatever its settings look like.
+    if (auto shared = preferences.extras ? hub::keys(mod->manifestName) : std::nullopt) {
+        label(i18n::tr("キー:"));
+        ImGui::Indent(s(12));
+        for (auto const& key : shared->options) {
+            if (!key.isKey || key.value.empty()) continue;
+            bool clash = !key.description.empty();
+            mc::text(prettyKeys(key.value) + "  -  " + (key.group.empty() ? "" : key.group + ": ") + key.label, clash ? mc::Off : mc::White, nullptr, wrap - s(12));
+            if (clash) mc::text(i18n::tr("重複: ") + key.description, mc::Gray, nullptr, wrap - s(12));
+        }
+        if (mc::button("shared-keys", i18n::tr("キーを変更"))) {
+            showOptions(true);
+        }
+        ImGui::Unindent(s(12));
+    }
+    if (preferences.extras && !mod->commands.empty()) {
         label(i18n::tr("コマンド:"));
         ImGui::Indent(s(12));
         float x0 = ImGui::GetCursorScreenPos().x, x = x0, y = ImGui::GetCursorScreenPos().y, limit = x0 + wrap - s(12);
@@ -1721,7 +2082,8 @@ void details(ImVec2 a, ImVec2 b) {
         ImGui::SetCursorScreenPos({x0, y + mc::buttonHeight()});
         ImGui::Dummy({0, 0});
         ImGui::Unindent(s(12));
-    } else if (!status.error.empty()) {
+    }
+    if (!status.error.empty()) {
         label(i18n::tr("更新:"));
         ImGui::Indent(s(12));
         mc::text(status.error, mc::Dim, nullptr, wrap - s(12));
@@ -1743,18 +2105,22 @@ void details(ImVec2 a, ImVec2 b) {
         mc::text(value, mc::White, nullptr, wrap - s(12));
         ImGui::Unindent(s(12));
     };
-    entry(i18n::tr("状態:"), std::string(!mod->enabled ? i18n::tr("無効") : (mod->loaded || mod->self) ? i18n::tr("ロード済み") : i18n::tr("未ロード")) + i18n::tr("（切り替えは再起動後に反映）"));
+    // Said only when something is wrong: the button above tells the rest.
+    if (preferences.extras || (mod->enabled && !mod->loaded && !mod->self))
+        entry(i18n::tr("状態:"), std::string(!mod->enabled ? i18n::tr("無効") : (mod->loaded || mod->self) ? i18n::tr("ロード済み") : i18n::tr("未ロード")) + i18n::tr("（切り替えは再起動後に反映）"));
     entry(i18n::tr("ライセンス:"), mod->license);
     entry(i18n::tr("作者:"), mod->author);
-    entry(i18n::tr("グループ:"), mod->parent);
-    entry(i18n::tr("種類:"), mod->type);
-    auto folderLabel=utf8(mod->folder.wstring());
+    if (preferences.extras) {
+        entry(i18n::tr("グループ:"), mod->parent);
+        entry(i18n::tr("種類:"), mod->type);
+        auto folderLabel=utf8(mod->folder.wstring());
 #ifdef BE_PREVIEW
-    wchar_t displayRoot[32768]{};
-    if(GetEnvironmentVariableW(L"MODMENU_PREVIEW_DISPLAY_ROOT",displayRoot,32768))
-        folderLabel=utf8(displayRoot)+"\\"+mod->id;
+        wchar_t displayRoot[32768]{};
+        if(GetEnvironmentVariableW(L"MODMENU_PREVIEW_DISPLAY_ROOT",displayRoot,32768))
+            folderLabel=utf8(displayRoot)+"\\"+mod->id;
 #endif
-    entry(i18n::tr("フォルダー:"), folderLabel);
+        entry(i18n::tr("フォルダー:"), folderLabel);
+    }
     if(!mod->dependencies.empty()) {
         label(i18n::tr("前提MOD:"));ImGui::Indent(s(12));
         for(auto const& dependency:mod->dependencies) {
@@ -1763,7 +2129,7 @@ void details(ImVec2 a, ImVec2 b) {
         }
         ImGui::Unindent(s(12));
     }
-    if(fs::is_directory(mod->folder/L"logs")) {
+    if(preferences.extras && fs::is_directory(mod->folder/L"logs")) {
         ImGui::Dummy({0,s(8)});
         if(mc::button("logs",i18n::tr("ログフォルダーを開く")))openFolder(mod->folder/L"logs");
     }
@@ -1821,6 +2187,7 @@ void confirmDialog() {
 }
 
 void leaveSubpage() {
+    endCapture();
     if (page == Page::Api)
         if (auto* mod = selection(); mod && !api::save(mod->manifestName)) notice = i18n::tr("このMODの設定画面でエラーが起きたため、表示を止めました。");
     page = Page::Mods;
@@ -1835,10 +2202,10 @@ bool previewRowCenter(std::string const& id, ImVec2& result) {
     auto it=previewRows.find(id);if(it==previewRows.end())return false;result=it->second;return true;
 }
 std::string previewSelectionState() {
-    return std::string(page==Page::Config?"config|":"other|")+selected+"|"+(documents.empty()?"":utf8(documents.front().path.wstring()));
+    return std::string(page==Page::Config||page==Page::Api?"config|":"other|")+selected+"|"+(documents.empty()?"":utf8(documents.front().path.wstring()));
 }
 #endif
-float fontScale(float height) { return std::clamp(height / 850.f, .72f, 1.7f) * float(preferences.scale); }
+int guiScale(float height) { return std::clamp(int(std::lround(height / 360.f * preferences.scale)), 1, 6); }
 void  requestOpen(std::string mod, bool config) {
     {
         std::lock_guard lock(openMutex);
@@ -1851,6 +2218,15 @@ void  close() { command.store(3); }
 void  toggle() { command.store(2); }
 bool  isOpen() { return opened.load(); }
 bool  needsFrame() { return opened.load() || command.load() != 0; }
+bool capturesKeys() { return !capture.key.empty() && !capture.done; }
+void feedKey(unsigned vk, bool down) {
+    if (!capturesKeys()) return;
+    if (down && vk == VK_ESCAPE && capture.chord.empty()) { capture.done = capture.cancelled = true; return; }
+    if (down) {
+        if (capture.held.insert(vk).second && std::find(capture.chord.begin(), capture.chord.end(), vk) == capture.chord.end()) capture.chord.push_back(vk);
+    } else if (capture.held.erase(vk) && capture.held.empty()) capture.done = true;
+}
+void cancelKeys() { if (capturesKeys()) capture.done = capture.cancelled = true; }
 bool  blocksInput() { return opened.load() || native::hasNativeSession(); }
 void  abort() {
     opened  = false;
@@ -1918,12 +2294,17 @@ void draw(float displayW, float displayH) {
         return;
     }
 
-    unit = fontScale(displayH);
+    unit = float(guiScale(displayH));
     ImGui::GetIO().FontGlobalScale = 1.f;
     mc::applyStyle();
 
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
-        if (page != Page::Mods) leaveSubpage();
+    // ImGui has already closed a popup with this Esc: what was open in the last frame counts.
+    static bool popupOpen{};
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !popupOpen) {
+        if (page == Page::Api && apiQuery[0]) {   // empties the search first; the field does it itself while it is being typed in
+            if (!ImGui::GetIO().WantTextInput) apiQuery[0] = 0;
+        }
+        else if (page != Page::Mods) leaveSubpage();
         else close();
     }
 
@@ -1940,7 +2321,7 @@ void draw(float displayW, float displayH) {
     if(!GetEnvironmentVariableW(L"MODMENU_PREVIEW_TRANSPARENT",nullptr,0))
 #endif
     {
-        dl->AddRectFilled({0, 0}, {displayW, displayH}, mc::rgb(0x000000, 140));
+        dl->AddRectFilled({0, 0}, {displayW, displayH}, mc::rgb(0x000000, 170));
         dl->AddRectFilledMultiColor({0, 0}, {displayW, displayH * .18f}, mc::rgb(0, 70), mc::rgb(0, 70), mc::rgb(0, 0), mc::rgb(0, 0));
     }
 
@@ -1954,21 +2335,16 @@ void draw(float displayW, float displayH) {
         auto* mod = selection();
         title     = (mod ? mod->name : std::string("MOD")) + i18n::tr(" の設定");
         if (page == Page::Api && mod)
-            if (auto screen = api::screen(mod->manifestName); screen && !screen->title.empty()) title = screen->title;
+            if (auto screen = apiScreen(*mod); screen && !screen->title.empty()) title = screen->title;
     } else if (page == Page::Preferences) title = i18n::tr("メニューの設定");
     ImVec2 tz = mc::measure(title, mc::strong());
     mc::say(dl, {std::round((displayW - tz.x) * .5f), std::round((headerH - tz.y) * .5f + s(4))}, mc::White, title, mc::strong());
     if (page == Page::Mods) {
         std::string hint = i18n::tr("Esc で閉じる / MODをダブルクリックして設定");
         ImVec2      hz   = mc::measure(hint);
-        mc::say(dl, {max.x - hz.x, std::round((headerH - hz.y) * .5f + s(4))}, mc::Dim, hint);
+        if (hz.x < (max.x - min.x - tz.x) * .5f - s(20)) mc::say(dl, {max.x - hz.x, std::round((headerH - hz.y) * .5f + s(4))}, mc::Dim, hint);
     }
     float side = mc::buttonHeight();
-    ImGui::SetCursorScreenPos({max.x - side, std::round((headerH - side) * .5f + s(4))});
-    if (page != Page::Mods) {
-        if (mc::glyphButton("close", side, mc::cross)) leaveSubpage();
-        mc::tooltip(i18n::tr("戻る (Esc)"));
-    }
 
     ImVec2 bodyMin{min.x, headerH + s(8)}, bodyMax{max.x, displayH - footerH - (notice.empty() ? 0 : mc::body()->FontSize + s(10))};
     if(!pendingChanges.empty())bodyMax.y-=side+s(8);
@@ -2021,7 +2397,7 @@ void draw(float displayW, float displayH) {
                                if (saveConfigs(documents, notice)) leaveSubpage();
                            }});
     } else buttons.push_back({"back", i18n::tr("完了"), true, [] { leaveSubpage(); }});
-    float bw    = std::round(s(page == Page::Mods ? 180 : 240));
+    float bw    = std::min(s(page == Page::Mods ? 180 : page == Page::Config ? 300 : 400), std::floor((max.x - min.x) / float(buttons.size()) - s(8)));
     float total = buttons.size() * bw + (buttons.size() - 1) * s(8);
     float x     = std::round((displayW - total) * .5f);
     for (auto& [id, text, enabled, action] : buttons) {
@@ -2035,6 +2411,7 @@ void draw(float displayW, float displayH) {
     }
 
     confirmDialog();
+    popupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
     ImGui::End();
 }
 } // namespace be::ui

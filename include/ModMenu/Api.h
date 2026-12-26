@@ -16,6 +16,11 @@ struct Option {
     void* getter{};
     void* setter{};
     void* user{};
+    // Shared through Harness instead of ModMenuApi: its name there. Keys carry their
+    // binding in value; description is shown under the label.
+    // Options of one group are drawn under its heading.
+    std::string hub, value, description, group;
+    bool isKey{};
 };
 struct Category { std::string id, title; std::vector<Option> options; };
 struct Screen {
@@ -27,6 +32,8 @@ struct Screen {
 };
 // Copies of the current registrations, safe to use outside the lock.
 std::optional<Screen> screen(std::string const& mod);
+// The registered screen, else the one made from what the mod shares through Harness.
+std::optional<Screen> shown(std::string const& mod);
 bool hasExternal(std::string const& mod);
 bool openExternal(std::string const& mod);
 Json metadata(std::string const& mod);

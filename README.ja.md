@@ -4,125 +4,95 @@
 
 # ModMenu for LeviLamina
 
-**Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
+入れているMODの一覧を見て、設定を変えて、更新を確認する。それをMinecraft統合版のゲームの中でできるMODです。見た目と使い方は、Java版の [Mod Menu](https://github.com/TerraformersMC/ModMenu) に合わせています。
 
-Minecraft Bedrock Edition（Windows GDK）向けのゲーム内MOD管理メニューです。[LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina環境で、MODの一覧・情報・設定・更新をゲーム内から確認できます。
+**Version 0.3.0** · **作者: Noyn** · **Minecraft 統合版 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
 
-## 目次
+![MODの一覧](assets/previews/list.png)
 
-1. [インストール](#インストール)
-2. [機能](#機能)
-3. [使い方](#使い方)
-4. [MOD作者向け](#mod作者向け)
-5. [ビルド](#ビルド)
-6. [対応範囲・制限](#対応範囲制限)
-7. [謝辞](#謝辞)
-8. [ライセンス](#ライセンス)
+## 入れ方
 
-## インストール
-
-lipを使う場合:
+[lip](https://github.com/LiteLDev/lip) を使う場合:
 
 ```powershell
 lip install github.com/liNoyn/ModMenu
 ```
 
-手動の場合は、ゲームを終了し、[Releases](https://github.com/liNoyn/ModMenu/releases) のZIPに入っている `ModMenu` フォルダーを、対象バージョンの `mods/` に置きます。
+手で入れる場合は、ゲームを終了してから、[Releases](https://github.com/liNoyn/ModMenu/releases) の `ModMenu-0.3.0-windows-x64.zip` に入っている `ModMenu` フォルダーを、使っているバージョンの `mods` フォルダーに置きます。
 
-- 対象は **Minecraft Bedrock 1.26.60.05 / Windows x64** です。
-- PreLoaderのシンボル解決・フック機能が必要です。
-
-旧BEModMenuから移行する場合は、ゲーム終了中に旧 `BEModMenu/config` を `ModMenu/config` へコピーし、旧フォルダーを `mods` の外へ移してください。
-
-## 機能
-
-**一覧と詳細**
-- メイン画面・一時停止画面の **Mods** ボタンから開きます。`native` と `preload-native` のMODを表示します。
-- 検索、並び替え（名前順・更新あり優先）、絞り込み（ライブラリ・無効・未ロード）。
-- アイコン・作者・説明・リンク・ライセンス・ロード状態・前提MODの状態、Markdownで表示するREADME。
-- 不足している情報は[LeviMCのMODカタログ](https://levimc.org/mods/)から補います。SVG・WebPの画像にも対応しています。
-
-**操作**
-- 有効・無効の切り替え（**ゲームの再起動後に反映**、再起動待ち一覧から取り消し可能）。
-- JSON設定の編集。MOD側の `modmenu.json` があればセクション・スライダー・選択肢つきで表示し、なければ汎用エディターで開きます。
-- MOD独自の設定画面（C API）や、MOD自前のメニュー（ホットキー）を設定ボタンから開けます。
-- コマンドボタンでチャットコマンドを入力します。LeviLaminaに登録されたコマンドは自動で拾います。
-
-**更新確認**
-- LeviMC（lip）・GitHub Releases・CurseForge・JSONのURLから、個別・一括で確認します。自動ダウンロード・自動導入はしません。
-
-**その他**
-- 日本語 / English / 简体中文 の表示切り替え、テキスト欄でのIME入力。
-- 上下キーで選択、**Enter** で設定、**Ctrl+F** で検索、**Esc** で戻る。
+更新するときはファイルを置き換えてください。設定は `mods/ModMenu/config` にあり、ZIPには入っていません。
 
 ## 使い方
 
-起動後、メイン画面または一時停止画面の **Mods** ボタンから開きます。通常の開閉キーはありません。
+タイトル画面か一時停止画面の **Mods** を押します。
 
-| 項目 | 場所 |
+- **MODを探す**: 検索、並べ替え、絞り込みができます。情報の足りないMODは [LeviMCのカタログ](https://levimc.org/mods/) から補います。
+- **設定を変える**: 設定ボタンを押すと、MOD専用の画面があればそれが開きます。なければ、設定ファイルから作った画面が開きます。
+- **有効・無効を切り替える**: 次にゲームを起動したときに反映されます。それまでは取り消せます。
+- **更新を確認する**: LeviMC、GitHub Releases、CurseForge、URLから調べます。新しい版があることを知らせるだけで、ダウンロードや導入はしません。
+
+![設定の変更](assets/previews/settings.png)
+
+| キー | |
 | --- | --- |
-| メニューの設定 | 画面下の「メニュー設定」。保存先は `mods/ModMenu/config/menu.json` |
-| ログ | `mods/ModMenu/logs/latest.log` |
-| 取得したカタログ・画像 | `mods/ModMenu/cache/` |
-| 編集したMOD設定のバックアップ | 元ファイルと同じ場所の `.bak` |
+| ↑ / ↓ | MODを選ぶ |
+| Enter | 設定を開く |
+| Ctrl+F | 検索 |
+| Esc | 戻る |
 
-### 表示言語
+表示は日本語、英語、簡体字中国語で、ゲームの言語に合わせて変わります。画面下の **メニュー設定** では、言語のほか、MODのキー、コマンド、フォルダーも表示するかどうかを選べます。
 
-「メニュー設定」→「言語」で **ゲームに合わせる / 日本語 / English / 简体中文** を切り替えます（`menu.json` の `language`: `auto` / `ja_JP` / `en_US` / `zh_CN`）。`auto` はゲームの言語選択に追従し、取得できるまではWindowsの表示言語を使います。未対応の言語はEnglishで表示します。MODの説明・READMEは翻訳しません。
+[Harness](https://github.com/liNoyn/Harness) を入れると、MODがそこで共有した設定とキーもModMenuに出ます。複数のMODで重なっているキーには印が付きます。Harnessはなくてもかまいません。
 
-### Modsボタンが追加されない場合
+## Modsボタンが出ないとき
 
-対応版以外のゲーム、変更されたメニュー定義、PreLoader機能の不足がある場合は、ボタンを追加しません。状況と理由は「メニュー設定」に表示します。
+ボタンは、確認済みのゲームのバージョンにだけ追加します。違うバージョンのMinecraftや、メニューを変えるほかのMODなどがあると、出ないことがあります。理由は **メニュー設定** に表示されます。
 
-そのときだけ使える代替キーを **オフ / F6〜F10** から選べます（初期状態はオフ）。メニューに一度も入れない場合は、ゲーム終了中に `config/menu.json` へ `"fallbackKey": 120` を追加するとF9になります（`0` はオフ、`117`〜`121` がF6〜F10）。
+代わりにキーで開くには、ゲームを終了して `mods/ModMenu/config/menu.json` に `"fallbackKey": 120` を書き足します。これはF9です。`117`〜`121` がF6〜F10、`0` がオフです。このキーは、ボタンが出ないときだけ使えます。
 
-## MOD作者向け
+ログは `mods/ModMenu/logs/latest.log` です。[Issue](https://github.com/liNoyn/ModMenu/issues) を書くときに添えてください。
 
-何もしなくても一覧には表示されます。表示や設定画面を整えたい場合は、`modmenu.json`、アダプター、C APIが使えます。キーはModMenuBEと同じなので、1つのファイルで両方のメニューに対応できます。
+## 知っておいてほしいこと
+
+- 遊んでいる最中にキーで開いても、ゲームは一時停止しません。
+- 前提MODは、名前と、有効かどうかだけを調べます。バージョンは調べません。
+- 設定ファイルを変えると、元の内容が同じ場所に `.bak` として残ります。
+- MODの情報と画像はLeviMCやGitHubなどから取得し、`mods/ModMenu/cache` に保存します。
+
+## MODを作る人へ
+
+何もしなくても一覧に出ます。manifestと同じ場所に `modmenu.json` を置くと、説明、リンク、設定の名前を付けられます。
 
 ```json
 {
-  "description": { "ja_JP": "HUDを表示します。", "en_US": "Shows a HUD." },
+  "description": { "en_US": "Shows a HUD.", "ja_JP": "HUDを表示します。" },
   "update": { "lip": "github.com/example/ExampleMod" },
-  "commands": ["example reload"],
-  "config": { "files": [{ "path": "config/config.json", "listedOnly": false }] }
+  "config": { "files": [{ "path": "config/config.json" }] }
 }
 ```
 
-詳しくは **[MOD作者向けガイド](https://github.com/liNoyn/ModMenu/blob/main/docs/modding.ja.md)** を参照してください。
+画面をコードで作るためのC APIもあります。どちらもModMenuBEと互換です。詳しくは **[MOD作者向けガイド](docs/modding.ja.md)** を見てください。
 
 ## ビルド
 
-Visual Studio 2022 C++ Build Tools、Windows SDK、[xmake](https://xmake.io)（開発時は3.1.2）を用意し、ソースのルートで実行します。
+Visual Studio 2022 C++ Build Tools、Windows SDK、[xmake](https://xmake.io)（開発は3.1.2）が必要です。
 
 ```powershell
 xmake f -a x64 -m release -p windows -y
 xmake -y
-xmake build ModelTests
-.\build\windows\x64\release\ModelTests.exe
-powershell -File tools/package.ps1 -SkipBuild
 ```
 
-実行ファイル一式は `dist/ModMenu/`、配布ZIP・lip用ZIP・ソースZIP・SHA-256チェックサムは `artifacts/` に出力します。GitHub Actionsはpushごとにビルドとテストを行い、`v*` タグのpushでは [CHANGELOG.md](CHANGELOG.md) の内容でReleaseを公開します。
+MODは `dist/ModMenu` にできます。`xmake build ModelTests` でテストをビルドし、`tools/package.ps1` で配布用のファイルを `artifacts` に作ります。変更点は [CHANGELOG.md](CHANGELOG.md) にあります。
 
-## 対応範囲・制限
+## クレジット
 
-- ボタンの追加は **実行ファイル1.26.60.5と確認済みのメニュー定義** に限定しています。
-- 画面はDirectXオーバーレイです。通常プレイ中に代替キーで開いても、ゲーム自体は一時停止しません。
-- 前提MODは名前と有効状態だけを確認し、バージョン制約は検証しません。
-- 再起動待ち一覧は、このプロセスで行った操作だけを追跡します。外部で編集されたmanifestは上書きしません。
-- コマンドボタンとMODのメニューキーは、メニューを閉じた後に実際のキー入力を送ります。コマンドボタンはチャットキーが初期設定（T）である前提です。
-- LeviMC・GitHubなどへ接続して情報を取得します。
-- すべてのMOD・リソースパック・マルチプレイ環境の組み合わせを検証したものではありません。
-
-## 謝辞
-
-- [Mod Menu](https://github.com/TerraformersMC/ModMenu)（TerraformersMC）— Java版のMOD一覧画面。この画面の雰囲気と使い勝手の手本にしています。
-- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE)（AFAlimru）— Bedrock向けの先行実装。機能の参考にし、`modmenu.json` の形式とC API v2の関数表を互換にしています。
-- [LeviLamina](https://github.com/LiteLDev/LeviLamina)・[PreLoader](https://github.com/LiteLDev/PreLoader)・[LeviLauncher](https://github.com/LiteLDev/LeviLauncher)・[lip](https://github.com/LiteLDev/lip)（LiteLDev）— MODの読み込み・導入の基盤と、[LeviMC](https://levimc.org/mods/) のMODカタログ。LeviLaminaのアイコンもLiteLDevのものです。
-- [Dear ImGui](https://github.com/ocornut/imgui)（Omar Cornut）、[MinHook](https://github.com/TsudaKageyu/minhook)（Tsuda Kageyu）、[JSON for Modern C++](https://github.com/nlohmann/json)（Niels Lohmann）— 画面描画・フック・JSON処理に使っているライブラリ。
-- 情報を公開しているすべてのMOD作者の皆さん。
+- [Mod Menu](https://github.com/TerraformersMC/ModMenu)（TerraformersMC）: 見た目と使い方の手本。アイコンも同じものです。
+- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE)（AFAlimru）: 先に作られた統合版向けのMODメニュー。機能を参考にし、`modmenu.json` とC APIを互換にしています。
+- [LeviLamina](https://github.com/LiteLDev/LeviLamina)、[PreLoader](https://github.com/LiteLDev/PreLoader)、[LeviLauncher](https://github.com/LiteLDev/LeviLauncher)、[lip](https://github.com/LiteLDev/lip)（LiteLDev）: MODの読み込みと導入、LeviMCのカタログ。LeviLaminaのアイコンもLiteLDevのものです。
+- [Dear ImGui](https://github.com/ocornut/imgui)（Omar Cornut）、[MinHook](https://github.com/TsudaKageyu/minhook)（Tsuda Kageyu）、[JSON for Modern C++](https://github.com/nlohmann/json)（Niels Lohmann）。
 
 ## ライセンス
 
-ソースコードは[LGPL-3.0-only](LICENSE)（GPL-3.0の全文は[COPYING](COPYING)）、Copyright © 2026 Noyn。同梱ライブラリのライセンスは[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)にまとめています。同梱アイコンはLGPL-3.0ライセンスの対象外で、権利は権利者に帰属します。システムフォント・ゲームフォントや、外部から取得した他MODの画像・READMEは再配布しません。
+[LGPL-3.0-only](LICENSE) です。もとになるGPL-3.0の全文は [COPYING](COPYING) にあります。Copyright © 2026 Noyn。同梱ライブラリとアイコン（MIT、© 2018-2020 Prospector）のライセンスは [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) にあります。このページの画像はLGPLの対象外です。ゲームとWindowsのフォントは、パソコンにあるものを読むだけで、同梱していません。
+
+非公式のMODです。TerraformersMC、Mojang、Microsoftとは関係ありません。

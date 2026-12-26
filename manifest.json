@@ -1,12 +1,17 @@
 {
     "name": "ModMenu",
     "entry": "ModMenu.dll",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "type": "preload-native",
     "platform": "client",
     "description": "前提Mod",
     "author": "Noyn",
     "modmenu": {
+        "description": {
+            "en_US": "Required mod",
+            "ja_JP": "前提Mod",
+            "zh_CN": "前置模组"
+        },
         "license": "LGPL-3.0",
         "links": {
             "source": "https://github.com/liNoyn/ModMenu",

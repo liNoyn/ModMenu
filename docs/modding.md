@@ -11,6 +11,7 @@ Everything below is optional: ModMenu lists every mod and fills gaps from LeviMC
 | A screen registered through the C API | Opens that screen inside ModMenu |
 | `setExternalScreen` in the C API | Closes ModMenu and calls your function |
 | `open.hotkey` | Closes ModMenu and presses your menu's key |
+| Settings shared through [Harness](https://github.com/liNoyn/Harness) (`addSetting`) | Opens a screen made from them, with a tab for the mod's keys and their clashes |
 | `config.files` | Edits the listed JSON files |
 | Nothing | Searches `config/` and root-level `config.json` / `settings.json` |
 | `"config": false` | Hidden |
@@ -43,7 +44,7 @@ Everything below is optional: ModMenu lists every mod and fills gaps from LeviMC
 | `lip` | The mod's lip / LeviMC id, used for catalogue data and updates |
 | `update` | `false` (no checks), a URL string, or an object with one of `lip`, `github` (`owner/repo`), `curseforge` (project id), `url`; `sameMinor: true` only offers versions with the same major.minor |
 | `open.hotkey` | Your menu's key: a string such as `"Alt+M"`, `"Ctrl+Shift+F5"`, `"MouseSide1"`, or `{ "file", "key", "default" }` to read the binding from your config. `null` there means unbound |
-| `commands` | Chat command buttons (no leading slash). They are typed into the chat and sent; they work inside a world |
+| `commands` | Chat command buttons (no leading slash). They are typed into the chat and sent; they work inside a world. Shown when "Keys and commands in details" is on in the menu settings |
 | `config` | `false`, an array of files, or `{ "files": [...] }` (see below) |
 
 Without `update`, ModMenu checks LeviMC first and then GitHub Releases from `links.source`. A URL source returns `{ "version": "1.2.0", "url": "https://..." }`, optionally with a `versions` array. CurseForge needs an API key in `curseforgeApiKey` of `config/menu.json` or the `CURSEFORGE_API_KEY` environment variable.

@@ -4,125 +4,95 @@
 
 # ModMenu for LeviLamina
 
-**Version 0.2.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60.05**
+See the mods you have installed, change their settings and check for updates, without leaving Minecraft Bedrock. It looks and works like the [Mod Menu](https://github.com/TerraformersMC/ModMenu) of Java Edition.
 
-An in-game mod manager for **Minecraft Bedrock Edition (Windows GDK)**, for [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) / LeviLamina players. Browse, configure and update-check your mods without leaving the game.
+**Version 0.3.0** · **Author: Noyn** · **Minecraft Bedrock 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
 
-## Table of Contents
+![The mod list](assets/previews/list.png)
 
-1. [Installation](#installation)
-2. [Features](#features)
-3. [Usage](#usage)
-4. [For mod authors](#for-mod-authors)
-5. [Building](#building)
-6. [Limits](#limits)
-7. [Acknowledgments](#acknowledgments)
-8. [License](#license)
+## Install
 
-## Installation
-
-With lip:
+With [lip](https://github.com/LiteLDev/lip):
 
 ```powershell
 lip install github.com/liNoyn/ModMenu
 ```
 
-By hand: exit the game and place the `ModMenu` folder from the [release](https://github.com/liNoyn/ModMenu/releases) ZIP into the target version's `mods/` folder.
+By hand: close the game, download `ModMenu-0.3.0-windows-x64.zip` from [Releases](https://github.com/liNoyn/ModMenu/releases) and put the `ModMenu` folder into the `mods` folder of your game version.
 
-- Targets **Minecraft Bedrock 1.26.60.05 / Windows x64**.
-- Requires PreLoader's symbol resolution and hooking.
+To update, replace the files. Your settings are in `mods/ModMenu/config` and are not part of the ZIP.
 
-To migrate from BEModMenu, close the game, copy `BEModMenu/config` to `ModMenu/config`, and move the old folder out of `mods/`.
+## Use
 
-## Features
+Press **Mods** on the title screen or in the pause menu.
 
-**List and details**
-- Opens from **Mods** on the main menu or pause menu. Lists `native` and `preload-native` mods.
-- Search, sort (by name or updates first) and filter (libraries, disabled, unloaded).
-- Icons, authors, descriptions, links, licenses, load state, dependency state, and READMEs rendered from Markdown.
-- Missing details come from the [LeviMC mod catalogue](https://levimc.org/mods/), including SVG and WebP artwork.
+- **Find a mod**: search, sort, and filter the list. Mods without details of their own are filled in from the [LeviMC catalogue](https://levimc.org/mods/).
+- **Change its settings**: the Config button opens the mod's own screen if it has one, or a screen made from its settings file.
+- **Turn it on or off**: this takes effect the next time the game starts, and can be undone until then.
+- **Check for updates**: from LeviMC, GitHub Releases, CurseForge or a URL. ModMenu tells you about a new version; it never downloads or installs one.
 
-**Actions**
-- Enable or disable mods (applies **after restarting the game**; pending changes can be undone).
-- Edit JSON settings: with sections, sliders and choices when the mod ships a `modmenu.json`, otherwise in the generic editor.
-- The Config button can also open a mod's own screen (C API) or its own menu (hotkey).
-- Command buttons type a mod's chat commands. Commands registered with LeviLamina are found automatically.
+![Changing settings](assets/previews/settings.png)
 
-**Updates**
-- Checks LeviMC (lip), GitHub Releases, CurseForge or a JSON URL, one mod at a time or all at once. Nothing is downloaded or installed automatically.
-
-**Other**
-- 日本語 / English / 简体中文 UI, IME input in text fields.
-- Up/Down to select, **Enter** for settings, **Ctrl+F** to search, **Esc** to go back.
-
-## Usage
-
-Open **Mods** from the main menu or pause menu. There is no global toggle key.
-
-| What | Where |
+| Key | |
 | --- | --- |
-| Menu settings | **Menu settings** at the bottom; saved in `mods/ModMenu/config/menu.json` |
-| Log | `mods/ModMenu/logs/latest.log` |
-| Downloaded catalogue and images | `mods/ModMenu/cache/` |
-| Backups of edited mod settings | `.bak` next to the original file |
+| Up / Down | Select a mod |
+| Enter | Open its settings |
+| Ctrl+F | Search |
+| Esc | Go back |
 
-### Display language
+The menu is available in English, Japanese and Simplified Chinese, and follows the language of the game. **Menu settings** at the bottom has the language, and an option to also show the keys, commands and folder of each mod.
 
-**Menu settings → Language** cycles **Follow game / 日本語 / English / 简体中文** (`language` in `menu.json`: `auto`, `ja_JP`, `en_US`, `zh_CN`). `auto` follows the game's language selection and uses the Windows UI language until one is seen. Unsupported languages fall back to English. Mod descriptions and READMEs are not translated.
+With [Harness](https://github.com/liNoyn/Harness) installed, the settings and keys that mods share there appear in ModMenu too, and keys used by more than one mod are marked. Harness is optional.
 
-### If Mods buttons are unavailable
+## If there is no Mods button
 
-Buttons are not added on unsupported game versions, modified menu definitions or missing PreLoader functions. Menu settings show the status and reason.
+ModMenu adds its buttons only to game versions it knows, so another version of Minecraft, or something else that changes the menus, can leave them out. **Menu settings** shows the reason.
 
-For that case only, a fallback key can be set to **Off / F6–F10** (off by default). If you cannot open the menu at all, close the game and add `"fallbackKey": 120` to `config/menu.json` for F9 (`0` is off, `117`–`121` are F6–F10).
+To open the menu with a key instead, close the game and add `"fallbackKey": 120` to `mods/ModMenu/config/menu.json`. That is F9; `117` to `121` are F6 to F10, and `0` turns it off. The key only works while the buttons are missing.
+
+The log is `mods/ModMenu/logs/latest.log`. Please attach it when you open an [issue](https://github.com/liNoyn/ModMenu/issues).
+
+## Good to know
+
+- The game does not pause when you open the menu with the key during play.
+- Dependencies are checked by name and whether they are enabled, not by version.
+- A copy ending in `.bak` is kept beside every settings file you change.
+- Information and pictures of mods are downloaded from LeviMC, GitHub and similar sites, and kept in `mods/ModMenu/cache`.
 
 ## For mod authors
 
-Every mod is listed without any work. To improve how yours looks or is configured, use `modmenu.json`, an adapter, or the C API. The keys are the same as ModMenuBE's, so one file serves both menus.
+Your mod is listed without any work. A `modmenu.json` beside your manifest adds a description, links, and names for your settings:
 
 ```json
 {
   "description": { "en_US": "Shows a HUD.", "ja_JP": "HUDを表示します。" },
   "update": { "lip": "github.com/example/ExampleMod" },
-  "commands": ["example reload"],
-  "config": { "files": [{ "path": "config/config.json", "listedOnly": false }] }
+  "config": { "files": [{ "path": "config/config.json" }] }
 }
 ```
 
-See the **[mod author guide](https://github.com/liNoyn/ModMenu/blob/main/docs/modding.md)** for every field.
+There is also a C API for screens made in code. Both are compatible with ModMenuBE. See the **[guide for mod authors](docs/modding.md)**.
 
-## Building
+## Build
 
-Install Visual Studio 2022 C++ Build Tools, a Windows SDK and [xmake](https://xmake.io) (3.1.2 during development), then run from the source root:
+Needs the Visual Studio 2022 C++ Build Tools, a Windows SDK and [xmake](https://xmake.io) (developed with 3.1.2).
 
 ```powershell
 xmake f -a x64 -m release -p windows -y
 xmake -y
-xmake build ModelTests
-.\build\windows\x64\release\ModelTests.exe
-powershell -File tools/package.ps1 -SkipBuild
 ```
 
-Runtime files go to `dist/ModMenu/`; the release ZIP, the lip ZIP, a source ZIP and SHA-256 checksums go to `artifacts/`. GitHub Actions builds and tests every push, and a `v*` tag publishes a release with the notes from [CHANGELOG.md](CHANGELOG.md).
+The mod is written to `dist/ModMenu`. `xmake build ModelTests` builds the tests, and `tools/package.ps1` makes the release files in `artifacts`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-## Limits
+## Credits
 
-- Buttons are added only on executable **1.26.60.5** with verified menu definitions.
-- The UI is a DirectX overlay. Opening it during gameplay with the fallback key does not pause the game.
-- Dependency checks cover names and enabled states, not version constraints.
-- Pending changes track only actions taken in the current session. Externally edited manifests are never overwritten.
-- Command buttons and mod menu keys send real keyboard input after the menu closes. Command buttons assume the default chat key (T).
-- Information is downloaded from LeviMC, GitHub and similar sites.
-- Not every combination of mods, resource packs, multiplayer and hardware has been tested.
-
-## Acknowledgments
-
-- [Mod Menu](https://github.com/TerraformersMC/ModMenu) by TerraformersMC: the Java Edition mod list whose look and feel this menu follows.
-- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) by AFAlimru: the earlier Bedrock mod menu. Its features served as a reference, and `modmenu.json` and the C API v2 table are kept compatible with it.
-- [LeviLamina](https://github.com/LiteLDev/LeviLamina), [PreLoader](https://github.com/LiteLDev/PreLoader), [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) and [lip](https://github.com/LiteLDev/lip) by LiteLDev: the loading and installation stack, and the [LeviMC](https://levimc.org/mods/) mod catalogue. LeviLamina's icon is LiteLDev's.
-- [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu and [JSON for Modern C++](https://github.com/nlohmann/json) by Niels Lohmann: the libraries used for drawing, hooking and JSON.
-- Every mod author who publishes their work.
+- [Mod Menu](https://github.com/TerraformersMC/ModMenu) by TerraformersMC: the look and feel this menu follows, and the icon.
+- [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) by AFAlimru: the earlier mod menu for Bedrock. Its features were a reference, and `modmenu.json` and the C API are kept compatible with it.
+- [LeviLamina](https://github.com/LiteLDev/LeviLamina), [PreLoader](https://github.com/LiteLDev/PreLoader), [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) and [lip](https://github.com/LiteLDev/lip) by LiteLDev: loading and installing mods, and the LeviMC catalogue. The LeviLamina icon is theirs.
+- [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, and [JSON for Modern C++](https://github.com/nlohmann/json) by Niels Lohmann.
 
 ## License
 
-Source code: [LGPL-3.0-only](LICENSE) ([COPYING](COPYING) holds the GPL-3.0 text it incorporates), Copyright © 2026 Noyn. Bundled library license texts are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The bundled icon is not covered by the LGPL-3.0 license and belongs to its owner. System and game fonts, and third-party artwork or READMEs fetched at run time, are not redistributed.
+[LGPL-3.0-only](LICENSE), with the GPL-3.0 text it builds on in [COPYING](COPYING). Copyright © 2026 Noyn. Licenses of the bundled libraries and of the icon (MIT, © 2018-2020 Prospector) are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The pictures on this page are not covered by the LGPL. The fonts of the game and of Windows are used where they are and not included.
+
+This is an unofficial mod. It is not affiliated with TerraformersMC, Mojang or Microsoft.

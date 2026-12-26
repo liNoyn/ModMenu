@@ -65,8 +65,8 @@ int main(int argc,char** argv) {
     prefs.disabled=false;check(filter(mods,"",prefs).size()==1,"disabled visibility filter");
     prefs.disabled=true;prefs.libraries=true;prefs.reverse=true;
     visible=filter(mods,"",prefs);check(mods[visible.front()].name=="Library","descending alphabetical order");
-    prefs.selected="Beta";prefs.save(root/L"preferences.json");Preferences loaded;loaded.load(root/L"preferences.json");
-    check(loaded.reverse && loaded.libraries && loaded.selected=="Beta","preferences round trip");
+    check(!prefs.extras,"details like Java's by default");prefs.extras=true;prefs.selected="Beta";prefs.save(root/L"preferences.json");Preferences loaded;loaded.load(root/L"preferences.json");
+    check(loaded.reverse && loaded.libraries && loaded.extras && loaded.selected=="Beta","preferences round trip");
     std::string error;check(!setEnabled(*alpha,false,error),"self cannot disable while active");
     check(setEnabled(*beta,true,error) && fs::exists(beta->folder/L"manifest.json"),"enabling renames manifest without deleting DLL");
     auto docs=openConfigs(*alpha);check(docs.size()==1 && docs[0].error.empty(),"JSON config opens");

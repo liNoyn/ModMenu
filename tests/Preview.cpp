@@ -3,6 +3,7 @@
 #include <d3d11.h>
 #include <wincodec.h>
 #include <imgui.h>
+#include "harness/harness.hpp"
 namespace be::ui {bool previewRowCenter(std::string const&,ImVec2&);std::string previewSelectionState();}
 namespace be::graphics {void previewKey(int);}
 namespace be::graphics {void previewMessage(UINT,WPARAM,LPARAM);}
@@ -69,6 +70,25 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR,int) {
     IDXGISwapChain* swap{};ID3D11Device* device{};ID3D11DeviceContext* context{};
     if(FAILED(D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&config,&swap,&device,nullptr,&context)))return 1;
     ID3D11Texture2D* buffer{};ID3D11RenderTargetView* target{};swap->GetBuffer(0,IID_PPV_ARGS(&buffer));device->CreateRenderTargetView(buffer,nullptr,&target);buffer->Release();
+    // MODMENU_PREVIEW_HARNESS: a Harness.dll, for a mod named "Alpha" with shared settings and keys.
+    harness::Client shared,other;
+    static bool toggle=true;static std::int64_t number=40,choice=1;static double scale=1.5;static std::string word="hello",keys1="H,C";
+    wchar_t hub[32768]{};
+    if(GetEnvironmentVariableW(L"MODMENU_PREVIEW_HARNESS",hub,32768) && LoadLibraryW(hub) && shared.connect("Alpha","1.0") && other.connect("Other","1.0")) {
+        static std::map<std::string,std::string> colors{{"alpha:c1","#30E060FF"},{"alpha:c2","#FFFF4040"}};
+        for(auto& [name,value]:colors)shared.addString(name.c_str(),name=="alpha:c1"?"Beacon range":"Text color",[&value]{return value;},[&value](char const* v){value=v;return true;},"Colors","Color as #AARRGGBB");
+        for(auto name:{"range","marker","numbers"})shared.addToggle((std::string("alpha:light_")+name).c_str(),(std::string("Light level: ")+name).c_str(),[]{return toggle;},[](bool v){toggle=v;return true;},"General","How the light level overlay is drawn around the player.\nA second line that only the tooltip shows.");
+        shared.addToggle("alpha:lines","Info lines",[]{return toggle;},[](bool v){toggle=v;return true;},"General","Shows the info lines");
+        shared.addInt("alpha:size","Size",0,100,[]{return number;},[](std::int64_t v){number=v;return true;},"General");
+        shared.addFloat("alpha:scale","Scale without limits",0,0,0,[]{return scale;},[](double v){scale=v;return true;},"General");
+        shared.addEnum("alpha:mode","Mode",{"Off","Auto","Always"},[]{return choice;},[](std::int64_t v){choice=v;return true;},"General");
+        shared.addString("alpha:word","Text",[]{return word;},[](char const* v){word=v;return true;},"Colors");
+        shared.addKey("alpha:open","Alpha: open the screen","H,C",nullptr,[](char const* v){keys1=v;return true;});
+        shared.addKey("alpha:map","Alpha: map","M",nullptr,[](char const*){return true;});
+        other.addKey("other:map","Other: world map","M");
+    }
+    // MODMENU_PREVIEW_CLICK: "x,y", clicked after the settings are open.
+    wchar_t click[64]{};GetEnvironmentVariableW(L"MODMENU_PREVIEW_CLICK",click,64);int clickAt=0,clickX=0,clickY=0;swscanf_s(click,L"%d,%d",&clickX,&clickY);
     be::ui::requestOpen();MSG message{};auto started=GetTickCount64();
     while(message.message!=WM_QUIT) {
         while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}
@@ -84,6 +104,9 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR,int) {
             if(be::ui::previewRowCenter(be::utf8(clickMod),point)) {
                 auto& io=ImGui::GetIO();io.AddMousePosEvent(point.x,point.y);io.AddMouseButtonEvent(0,clickPhase%2==0);++clickPhase;
             }
+        }
+        if(click[0] && GetTickCount64()-started>3000 && clickAt<6) {
+            auto& io=ImGui::GetIO();io.AddMousePosEvent(float(clickX),float(clickY));if(clickAt>=2)io.AddMouseButtonEvent(0,clickAt<4);++clickAt;
         }
         if(keys[0] && GetTickCount64()-started>1200 && keyPhase<4) {
             auto& io=ImGui::GetIO();

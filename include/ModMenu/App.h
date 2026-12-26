@@ -53,6 +53,7 @@ struct Mod {
 struct Preferences {
     bool libraries{}, disabled{true}, unloaded{true}, searchDescriptions{true};
     bool badges{true}, reverse{}, remember{true};
+    bool extras{};   // keys, commands and the like on the details page
     bool updateFirst{};
     int fallbackKey{};
     double scale{1.0};
@@ -102,13 +103,18 @@ bool sameMinor(std::string const&, std::string const&);
 struct Update { std::string version, url, error; bool newer{}; };
 Update checkUpdate(Mod const&, std::string const& curseforgeKey = {});
 namespace ui {
-float fontScale(float height);
+// Screen pixels per GUI pixel, a whole number as in Java Edition.
+int guiScale(float height);
 void requestOpen(std::string mod = {}, bool config = false);
 void close();
 void toggle();
 bool isOpen();
 bool needsFrame();
 bool blocksInput();
+// While a key is being assigned, keys and mouse buttons go here instead of the menu. Under the drawing lock.
+bool capturesKeys();
+void feedKey(unsigned vk, bool down);
+void cancelKeys();
 void draw(float width, float height);
 void deviceLost();
 void abort();
@@ -127,5 +133,7 @@ void* image(fs::path const&);
 void forget(fs::path const&);
 // Records text about to be drawn so missing characters are added to the font.
 void noteText(std::string_view);
+// The pixel font one GUI scale down, when it is loaded (an ImFont).
+void* smallFont();
 }
 }

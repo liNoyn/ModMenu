@@ -1,4 +1,5 @@
 #include "ModMenu/App.h"
+#include "ModMenu/PixelFont.h"
 #include "ModMenu/InputOwnership.h"
 #include "ModMenu/I18n.h"
 #include <d3d11.h>
@@ -48,6 +49,52 @@ ImWchar const* extraRanges() {
         builder.BuildRanges(&ranges);built=extraChars.size();
     }
     return ranges.Data;
+}
+// The game's pixel font. Its glyphs are kept, so that new characters do not cost all of them again.
+struct {
+    std::vector<PixelGlyph> glyphs;
+    std::vector<int> rects;
+    std::size_t extras{};
+    int scale{};
+    bool chinese{};
+} pixelFonts[2];   // the menu's, and one scale down for the medium mod list
+std::vector<unsigned char> gameFont;
+ImFont* smaller{};
+ImFont* addPixelFont(int slot,int scale,bool chinese) {
+    static bool read{};
+    if(!read){read=true;gameFont=readGameFont();}
+    auto& pixel=pixelFonts[slot];
+    if(gameFont.empty())return nullptr;
+    auto& io=ImGui::GetIO();
+    if(pixel.scale!=scale || pixel.chinese!=chinese || pixel.glyphs.empty()) {
+        pixel.scale=scale;pixel.chinese=chinese;
+        pixel.glyphs=pixelGlyphs(gameFont,scale,glyphRanges(io),chinese);
+    } else if(pixel.extras!=extraChars.size()) {
+        ImFontGlyphRangesBuilder builder;ImVector<ImWchar> added;
+        for(auto i=pixel.extras;i<extraChars.size();++i)builder.AddChar(extraChars[i]);
+        builder.BuildRanges(&added);
+        for(auto& glyph:pixelGlyphs(gameFont,scale,added.Data,chinese))pixel.glyphs.push_back(std::move(glyph));
+    }
+    pixel.extras=extraChars.size();
+    if(pixel.glyphs.empty())return nullptr;
+    static constexpr ImWchar one[]={'A','A',0};   // ImGui wants a source; the glyphs below replace it
+    ImFontConfig options;options.FontDataOwnedByAtlas=false;
+    auto* font=io.Fonts->AddFontFromMemoryTTF(gameFont.data(),int(gameFont.size()),float(9*scale),&options,one);
+    pixel.rects.clear();
+    if(!font)return nullptr;
+    for(auto const& g:pixel.glyphs)   // one pixel of room, so that neighbours do not bleed in
+        pixel.rects.push_back(io.Fonts->AddCustomRectFontGlyph(font,g.ch,g.w+1,g.h+1,g.advance,{float(g.x),float(g.y)}));
+    return font;
+}
+void paintPixelFont(int slot) {
+    auto& pixel=pixelFonts[slot];
+    auto& atlas=*ImGui::GetIO().Fonts;
+    if(!atlas.TexPixelsAlpha8)return;
+    for(std::size_t i=0;i<pixel.rects.size();++i) {
+        auto const* r=atlas.GetCustomRectByIndex(pixel.rects[i]);auto const& g=pixel.glyphs[i];
+        if(!r->IsPacked())continue;
+        for(int y=0;y<g.h;++y)std::copy_n(g.alpha.data()+std::size_t(y)*g.w,g.w,atlas.TexPixelsAlpha8+(r->Y+y)*atlas.TexWidth+r->X);
+    }
 }
 template<class T> void release(T*& object) { if(object){object->Release();object=nullptr;} }
 struct Buffer { ID3D11Resource* resource{};ID3D11RenderTargetView* view{}; };
@@ -133,7 +180,21 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     if(blocked || release || msg==WM_SETFOCUS || msg==WM_KILLFOCUS || msg==WM_CAPTURECHANGED) {
         // Handle input at event time: delayed keyboard processing loses Ctrl
         // state after a complete paste chord has already been released.
-        {std::lock_guard lock(drawing);if(ImGui::GetCurrentContext())ImGui_ImplWin32_WndProcHandler(hwnd,msg,w,l);}
+        std::lock_guard lock(drawing);
+        bool taken=false;
+        if(ui::capturesKeys()) {
+            if(msg==WM_KILLFOCUS)ui::cancelKeys();
+            else if(button){ui::feedKey(button==1?VK_LBUTTON:button==2?VK_RBUTTON:button==3?VK_MBUTTON:button==4?VK_XBUTTON1:VK_XBUTTON2,down);taken=down;}
+            else if(paired) {
+                bool pressed=msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN,extended=(l>>24)&1;
+                unsigned vk=unsigned(w);
+                if(vk==VK_CONTROL)vk=extended?VK_RCONTROL:VK_LCONTROL;
+                else if(vk==VK_MENU)vk=extended?VK_RMENU:VK_LMENU;
+                else if(vk==VK_SHIFT)vk=MapVirtualKeyW(unsigned(l>>16)&0xFF,MAPVK_VSC_TO_VK_EX)==VK_RSHIFT?VK_RSHIFT:VK_LSHIFT;
+                ui::feedKey(vk,pressed);taken=pressed;
+            } else taken=msg==WM_CHAR;
+        }
+        if(!taken && ImGui::GetCurrentContext())ImGui_ImplWin32_WndProcHandler(hwnd,msg,w,l);
     }
     if(msg==WM_SYSKEYDOWN && w==VK_F4)return CallWindowProcW(previousProcedure,hwnd,msg,w,l);
     if(paired && forward)return CallWindowProcW(previousProcedure,hwnd,msg,w,l);
@@ -227,11 +288,13 @@ void frame(IDXGISwapChain* chain) {
         index=version3->GetCurrentBackBufferIndex();release(version3);
     }
     if(index>=surfaces.size())return;
-    // Rasterize for the actual display size instead of stretching a small
-    // 17px atlas. Recreate only when the requested physical size changes.
+    // Letters are made for the GUI scale in use: every font pixel is a whole
+    // number of screen pixels. Made again only when that or the texts change.
     RECT client{};GetClientRect(window,&client);
-    int pixels=int(std::round(18.f*ui::fontScale(float(client.bottom-client.top))));
-    static int fontPixels{};
+    int scale=ui::guiScale(float(client.bottom-client.top)),pixels=9*scale;
+    bool chinese=i18n::locale()=="zh_CN";
+    static int fontPixels{};static bool fontChinese{};
+    if(fontChinese!=chinese){fontChinese=chinese;fontPixels=-1;}
     if(glyphsDirty && GetTickCount64()-lastGlyphBuild>250)fontPixels=-1;
     if(fontPixels!=pixels) {
         ImGui_ImplDX11_InvalidateDeviceObjects();
@@ -243,7 +306,18 @@ void frame(IDXGISwapChain* chain) {
             auto path=utf8((folder/file).wstring());
             return io.Fonts->AddFontFromFileTTF(path.c_str(),size,&options,ranges)!=nullptr;
         };
-        for(int role:{0,1,2}) {
+        bool blocky=false;
+        smaller=nullptr;
+        for(int slot:{0,1}) {
+            int size=scale-slot;
+            auto* font=size>0?addPixelFont(slot,size,chinese):nullptr;
+            if(!font){pixelFonts[slot].rects.clear();continue;}
+            if(slot)smaller=font;else blocky=true;
+            if(extraChars.empty())continue;   // else: what neither the game nor the bitmap fonts have
+            ImFontConfig options;options.OversampleH=options.OversampleV=1;options.PixelSnapH=options.MergeMode=true;
+            for(auto file:{L"meiryo.ttc",L"msyh.ttc",L"msjh.ttc",L"malgun.ttf",L"seguisym.ttf",L"Nirmala.ttc",L"ebrima.ttf"})add(file,float(9*size),options,extraRanges());
+        }
+        if(!blocky)for(int role:{0,1,2}) {
             ImFontConfig options;options.OversampleH=3;options.OversampleV=2;options.PixelSnapH=false;
             float size=float(role==1?std::round(pixels*1.42f):pixels);
             auto loaded=add(role?L"segoeuib.ttf":L"segoeui.ttf",size,options,nullptr);
@@ -259,6 +333,7 @@ void frame(IDXGISwapChain* chain) {
             }
         }
         io.Fonts->Build();fontPixels=pixels;
+        if(blocky)for(int slot:{0,1})paintPixelFont(slot);
         knownGlyphs.assign(0x10000,false);
         if(!io.Fonts->Fonts.empty())for(unsigned c=0;c<0x10000;++c)knownGlyphs[c]=io.Fonts->Fonts[0]->FindGlyphNoFallback(ImWchar(c))!=nullptr;
         glyphsDirty=false;lastGlyphBuild=GetTickCount64();
@@ -315,6 +390,7 @@ void forget(fs::path const& path) {
     std::lock_guard lock(drawing);
     if(auto it=pictures.find(path);it!=pictures.end()){release(it->second);pictures.erase(it);}
 }
+void* smallFont() { return smaller; }
 void noteText(std::string_view text) {
     if(knownGlyphs.empty())return;
     auto const* p=reinterpret_cast<unsigned char const*>(text.data());auto const* end=p+text.size();

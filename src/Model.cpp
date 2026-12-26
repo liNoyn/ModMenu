@@ -268,7 +268,7 @@ void applyMetadata(Mod& mod,Json const& data) {
 void Preferences::load(fs::path const& path) {
     auto j=parse(readFile(path)); if(!j.is_object()) return;
     libraries=boolean(j,"showLibraries",libraries); disabled=boolean(j,"showDisabled",disabled); unloaded=boolean(j,"showUnloaded",unloaded);
-    searchDescriptions=boolean(j,"searchDescriptions",searchDescriptions);badges=boolean(j,"showBadges",badges);reverse=boolean(j,"reverseSort",reverse);
+    searchDescriptions=boolean(j,"searchDescriptions",searchDescriptions);badges=boolean(j,"showBadges",badges);extras=boolean(j,"showExtras",extras);reverse=boolean(j,"reverseSort",reverse);
     remember=boolean(j,"rememberSelection",remember);selected=string(j,"selected");
     updateFirst=boolean(j,"updatesFirst",updateFirst);
     language=i18n::normalize(string(j,"language","auto"));
@@ -281,7 +281,7 @@ void Preferences::load(fs::path const& path) {
 }
 void Preferences::save(fs::path const& path) const {
     Json j={{"showLibraries",libraries},{"showDisabled",disabled},{"showUnloaded",unloaded},{"searchDescriptions",searchDescriptions},
-        {"showBadges",badges},{"reverseSort",reverse},{"rememberSelection",remember},{"selected",remember?selected:""},{"scale",scale},{"updatesFirst",updateFirst},{"fallbackKey",fallbackKey},{"language",i18n::normalize(language)}};
+        {"showBadges",badges},{"showExtras",extras},{"reverseSort",reverse},{"rememberSelection",remember},{"selected",remember?selected:""},{"scale",scale},{"updatesFirst",updateFirst},{"fallbackKey",fallbackKey},{"language",i18n::normalize(language)}};
     if(!curseforgeKey.empty())j["curseforgeApiKey"]=curseforgeKey;
     std::error_code ec;fs::create_directories(path.parent_path(),ec);std::string error;writeFile(path,j.dump(2),error);
 }

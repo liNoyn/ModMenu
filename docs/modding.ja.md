@@ -11,6 +11,7 @@
 | C APIで登録した画面 | ModMenu内でその画面を開く |
 | C APIの `setExternalScreen` | ModMenuを閉じて登録した関数を呼ぶ |
 | `open.hotkey` | ModMenuを閉じてMODのメニューキーを押す |
+| [Harness](https://github.com/liNoyn/Harness) で共有した設定（`addSetting`） | そこから作った画面を開く。MODのキーと重なりを示すタブも付く |
 | `config.files` | 指定したJSONファイルを編集 |
 | なし | `config/` 配下と、MOD直下の `config.json` / `settings.json` を探索 |
 | `"config": false` | 表示しない |
@@ -43,7 +44,7 @@
 | `lip` | lip / LeviMC のID。カタログ情報と更新確認に使います |
 | `update` | `false`（確認しない）、URL文字列、または `lip`・`github`（`owner/repo`）・`curseforge`（プロジェクトID）・`url` のいずれかを持つオブジェクト。`sameMinor: true` で同じ major.minor の版だけを対象にします |
 | `open.hotkey` | MODのメニューキー。`"Alt+M"`・`"Ctrl+Shift+F5"`・`"MouseSide1"` などの文字列か、設定から読む `{ "file", "key", "default" }`。設定値が `null` なら未設定扱い |
-| `commands` | チャットコマンドのボタン（先頭の `/` は不要）。チャット欄に入力して送信します。ワールド内で使えます |
+| `commands` | チャットコマンドのボタン（先頭の `/` は不要）。チャット欄に入力して送信します。ワールド内で使えます。メニュー設定の「詳細にキーやコマンドも出す」がオンのときに表示 |
 | `config` | `false`、ファイルの配列、または `{ "files": [...] }`（下記） |
 
 `update` がない場合はLeviMC、次に `links.source` のGitHub Releasesを確認します。URLは `{ "version": "1.2.0", "url": "https://..." }`（`versions` 配列も可）を返してください。CurseForgeには `config/menu.json` の `curseforgeApiKey` か環境変数 `CURSEFORGE_API_KEY` のAPIキーが必要です。

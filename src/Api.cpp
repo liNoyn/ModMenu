@@ -1,4 +1,5 @@
 #include "ModMenu/Api.h"
+#include "ModMenu/Harness.h"
 #include "ModMenu/I18n.h"
 #include <MinHook.h>
 #include <cstring>
@@ -236,6 +237,10 @@ std::optional<Screen> screen(std::string const& mod) {
     if (s.categories.empty() || std::all_of(s.categories.begin(), s.categories.end(), [](auto const& c) { return c.options.empty(); })) return std::nullopt;
     return s;
 }
+std::optional<Screen> shown(std::string const& mod) {
+    if (auto registered = screen(mod)) return registered;
+    return hub::screen(mod);
+}
 bool hasExternal(std::string const& mod) {
     std::lock_guard lock(mutex);
     auto it = entries.find(lower(mod));
@@ -275,25 +280,27 @@ void markFailed(std::string const& mod) {
 }
 bool save(std::string const& mod) {
     auto s = screen(mod);
+    if (!s) hub::saved(mod);
     if (!s || !s->onSave || s->failed) return true;
     if (callAction(s->onSave, s->saveUser)) return true;
     markFailed(mod);
     return false;
 }
-bool getBool(Option const& o, bool& v) { int r{}; if (!callGetBool((ModMenuGetBoolFn)o.getter, o.user, &r)) return false; v = r != 0; return true; }
-bool setBool(Option const& o, bool v) { return callSetBool((ModMenuSetBoolFn)o.setter, o.user, v ? 1 : 0) != 0; }
-bool getInt(Option const& o, std::int64_t& v) { return callGetInt((ModMenuGetIntFn)o.getter, o.user, &v) != 0; }
-bool setInt(Option const& o, std::int64_t v) { return callSetInt((ModMenuSetIntFn)o.setter, o.user, v) != 0; }
-bool getFloat(Option const& o, double& v) { return callGetFloat((ModMenuGetFloatFn)o.getter, o.user, &v) != 0; }
-bool setFloat(Option const& o, double v) { return callSetFloat((ModMenuSetFloatFn)o.setter, o.user, v) != 0; }
+bool getBool(Option const& o, bool& v) { if (!o.hub.empty()) { std::int64_t i{}; hub::getNumber(o, &i, nullptr); v = i != 0; return true; } int r{}; if (!callGetBool((ModMenuGetBoolFn)o.getter, o.user, &r)) return false; v = r != 0; return true; }
+bool setBool(Option const& o, bool v) { if (!o.hub.empty()) { hub::setNumber(o, v, 0); return true; } return callSetBool((ModMenuSetBoolFn)o.setter, o.user, v ? 1 : 0) != 0; }
+bool getInt(Option const& o, std::int64_t& v) { if (!o.hub.empty()) { hub::getNumber(o, &v, nullptr); return true; } return callGetInt((ModMenuGetIntFn)o.getter, o.user, &v) != 0; }
+bool setInt(Option const& o, std::int64_t v) { if (!o.hub.empty()) { hub::setNumber(o, v, 0); return true; } return callSetInt((ModMenuSetIntFn)o.setter, o.user, v) != 0; }
+bool getFloat(Option const& o, double& v) { if (!o.hub.empty()) { hub::getNumber(o, nullptr, &v); return true; } return callGetFloat((ModMenuGetFloatFn)o.getter, o.user, &v) != 0; }
+bool setFloat(Option const& o, double v) { if (!o.hub.empty()) { hub::setNumber(o, 0, v); return true; } return callSetFloat((ModMenuSetFloatFn)o.setter, o.user, v) != 0; }
 bool getString(Option const& o, std::string& v) {
+    if (!o.hub.empty()) { hub::getText(o, v); return true; }
     std::vector<char> buffer(o.maxBytes + 1, 0);
     if (!callGetString((ModMenuGetStringFn)o.getter, o.user, buffer.data(), o.maxBytes)) return false;
     buffer.back() = 0;
     v = buffer.data();
     return true;
 }
-bool setString(Option const& o, std::string const& v) { return callSetString((ModMenuSetStringFn)o.setter, o.user, v.c_str()) != 0; }
+bool setString(Option const& o, std::string const& v) { if (!o.hub.empty()) { hub::setText(o, v); return true; } return callSetString((ModMenuSetStringFn)o.setter, o.user, v.c_str()) != 0; }
 bool click(Option const& o) { return callAction((ModMenuActionFn)o.getter, o.user) != 0; }
 void watchLeviLaminaCommands() {
     if (auto thread = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr)) CloseHandle(thread);
