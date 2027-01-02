@@ -6,7 +6,7 @@
 
 入れているMODの一覧を見て、設定を変えて、更新を確認する。それをMinecraft統合版のゲームの中でできるMODです。見た目と使い方は、Java版の [Mod Menu](https://github.com/TerraformersMC/ModMenu) に合わせています。
 
-**Version 0.3.0** · **作者: Noyn** · **Minecraft 統合版 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
+**Version 0.3.1** · **作者: Noyn** · **Minecraft 統合版 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
 
 ![MODの一覧](assets/previews/list.png)
 
@@ -18,7 +18,7 @@
 lip install github.com/liNoyn/ModMenu
 ```
 
-手で入れる場合は、ゲームを終了してから、[Releases](https://github.com/liNoyn/ModMenu/releases) の `ModMenu-0.3.0-windows-x64.zip` に入っている `ModMenu` フォルダーを、使っているバージョンの `mods` フォルダーに置きます。
+手で入れる場合は、ゲームを終了してから、[Releases](https://github.com/liNoyn/ModMenu/releases) の `ModMenu-0.3.1-windows-x64.zip` に入っている `ModMenu` フォルダーを、使っているバージョンの `mods` フォルダーに置きます。
 
 更新するときはファイルを置き換えてください。設定は `mods/ModMenu/config` にあり、ZIPには入っていません。
 
@@ -42,7 +42,7 @@ lip install github.com/liNoyn/ModMenu
 
 表示は日本語、英語、簡体字中国語で、ゲームの言語に合わせて変わります。画面下の **メニュー設定** では、言語のほか、MODのキー、コマンド、フォルダーも表示するかどうかを選べます。
 
-[Harness](https://github.com/liNoyn/Harness) を入れると、MODがそこで共有した設定とキーもModMenuに出ます。複数のMODで重なっているキーには印が付きます。Harnessはなくてもかまいません。
+[LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) を入れると、MODがそこで共有した設定とキーもModMenuに出ます。複数のMODで重なっているキーには印が付きます。LeviLamina C APIはなくてもかまいません。
 
 ## Modsボタンが出ないとき
 

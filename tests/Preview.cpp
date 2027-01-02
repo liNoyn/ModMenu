@@ -3,7 +3,7 @@
 #include <d3d11.h>
 #include <wincodec.h>
 #include <imgui.h>
-#include "harness/harness.hpp"
+#include "llcapi/llcapi.hpp"
 namespace be::ui {bool previewRowCenter(std::string const&,ImVec2&);std::string previewSelectionState();}
 namespace be::graphics {void previewKey(int);}
 namespace be::graphics {void previewMessage(UINT,WPARAM,LPARAM);}
@@ -70,11 +70,11 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR,int) {
     IDXGISwapChain* swap{};ID3D11Device* device{};ID3D11DeviceContext* context{};
     if(FAILED(D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&config,&swap,&device,nullptr,&context)))return 1;
     ID3D11Texture2D* buffer{};ID3D11RenderTargetView* target{};swap->GetBuffer(0,IID_PPV_ARGS(&buffer));device->CreateRenderTargetView(buffer,nullptr,&target);buffer->Release();
-    // MODMENU_PREVIEW_HARNESS: a Harness.dll, for a mod named "Alpha" with shared settings and keys.
-    harness::Client shared,other;
+    // MODMENU_PREVIEW_LLCAPI: a LeviLaminaCAPI.dll, for a mod named "Alpha" with shared settings and keys.
+    llcapi::Client shared,other;
     static bool toggle=true;static std::int64_t number=40,choice=1;static double scale=1.5;static std::string word="hello",keys1="H,C";
     wchar_t hub[32768]{};
-    if(GetEnvironmentVariableW(L"MODMENU_PREVIEW_HARNESS",hub,32768) && LoadLibraryW(hub) && shared.connect("Alpha","1.0") && other.connect("Other","1.0")) {
+    if(GetEnvironmentVariableW(L"MODMENU_PREVIEW_LLCAPI",hub,32768) && LoadLibraryW(hub) && shared.connect("Alpha","1.0") && other.connect("Other","1.0")) {
         static std::map<std::string,std::string> colors{{"alpha:c1","#30E060FF"},{"alpha:c2","#FFFF4040"}};
         for(auto& [name,value]:colors)shared.addString(name.c_str(),name=="alpha:c1"?"Beacon range":"Text color",[&value]{return value;},[&value](char const* v){value=v;return true;},"Colors","Color as #AARRGGBB");
         for(auto name:{"range","marker","numbers"})shared.addToggle((std::string("alpha:light_")+name).c_str(),(std::string("Light level: ")+name).c_str(),[]{return toggle;},[](bool v){toggle=v;return true;},"General","How the light level overlay is drawn around the player.\nA second line that only the tooltip shows.");

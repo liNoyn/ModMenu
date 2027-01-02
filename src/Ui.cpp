@@ -9,7 +9,7 @@
 #include "ModMenu/App.h"
 #include "ModMenu/I18n.h"
 #include "ModMenu/Api.h"
-#include "ModMenu/Harness.h"
+#include "ModMenu/LLCAPI.h"
 #include "ModMenu/Keys.h"
 #include <shellapi.h>
 #include <imgui.h>
@@ -298,7 +298,7 @@ std::mutex                    openMutex;
 std::string                   openTarget;
 bool                          openTargetConfig{};
 int                           apiCategory{};
-bool                          apiKeysOnly{};   // the page shows the keys shared through Harness
+bool                          apiKeysOnly{};   // the page shows the keys shared through the LeviLamina C API
 std::map<std::string, std::string> apiText;
 std::array<char, 128>         apiQuery{};
 std::vector<ConfigDocument>   documents;
@@ -933,7 +933,7 @@ std::string prettyKeys(std::string const& chord) {
 // ------------------------------------------------------------------ assigning a key: the window procedure hands
 // over what is pressed (feedKey) until everything is released again.
 struct {
-    std::string key;               // name in Harness, empty: nothing is being assigned
+    std::string key;               // name in the LeviLamina C API, empty: nothing is being assigned
     std::vector<unsigned> chord;   // in the order they went down
     std::set<unsigned> held;
     bool done{}, cancelled{};
@@ -1083,7 +1083,7 @@ bool apiControl(Mod const& mod, api::Option const& o, float width) {
         std::memcpy(buffer.data(), text.data(), std::min<std::size_t>(text.size(), o.maxBytes));
         bool edited = ImGui::InputText("##s", buffer.data(), o.maxBytes);
         bool active = ImGui::IsItemActive();
-        // Harness: when it is complete, not at every letter.
+        // The LeviLamina C API: when it is complete, not at every letter.
         bool commit = o.hub.empty() ? edited : ImGui::IsItemDeactivatedAfterEdit();
         popInputStyle();
         if (edited) text = buffer.data();
@@ -1141,7 +1141,7 @@ bool javaTab(char const* id, std::string const& title, ImVec2 a, ImVec2 b, bool 
     return h.pressed;
 }
 
-// Settings registered by the mod itself through ModMenuApi, or shared through Harness. Values are read
+// Settings registered by the mod itself through ModMenuApi, or shared through the LeviLamina C API. Values are read
 // and written through its callbacks as they change. Tabs and a search above, the options in a list below.
 void apiPage(ImVec2 a, ImVec2 b) {
     auto* mod    = selection();
@@ -1327,7 +1327,7 @@ void openFiles(Mod const& mod) {
 }
 // What the configure button does, most specific first: the mod's own menu
 // (API), a screen it registered (API), its menu hotkey ("open"),
-// what it shares through Harness, then its JSON files.
+// what it shares through the LeviLamina C API, then its JSON files.
 enum class ConfigAction { None, External, Screen, Hotkey, Files };
 ConfigAction configAction(Mod const& mod) {
     if (api::hasExternal(mod.manifestName)) return ConfigAction::External;
@@ -2044,7 +2044,7 @@ void details(ImVec2 a, ImVec2 b) {
         }
         ImGui::Unindent(s(12));
     }
-    // Keys shared through Harness, from every mod whatever its settings look like.
+    // Keys shared through the LeviLamina C API, from every mod whatever its settings look like.
     if (auto shared = preferences.extras ? hub::keys(mod->manifestName) : std::nullopt) {
         label(i18n::tr("キー:"));
         ImGui::Indent(s(12));

@@ -1,23 +1,23 @@
 /* SPDX-License-Identifier: MIT
- * The key names used in HarnessKey::keys, and their Windows virtual-key codes.
+ * The key names used in LLCAPIKey::keys, and their Windows virtual-key codes.
  *
  * Keys are joined with ',': "LEFT_CONTROL,C". Letters, digits and F1..F24 are
  * written as they are. CONTROL, SHIFT and ALT without a side mean either side.
  * A key without a name is '#' and its code: "#223".
  */
-#ifndef HARNESS_KEYS_H
-#define HARNESS_KEYS_H
+#ifndef LLCAPI_KEYS_H
+#define LLCAPI_KEYS_H
 
 #include <stddef.h>
 #include <string.h>
 
-typedef struct HarnessKeyName {
+typedef struct LLCAPIKeyName {
     char const* name;
     int         code;
-} HarnessKeyName;
+} LLCAPIKeyName;
 
-static inline HarnessKeyName const* Harness_KeyNames(size_t* count) {
-    static HarnessKeyName const names[] = {
+static inline LLCAPIKeyName const* LLCAPI_KeyNames(size_t* count) {
+    static LLCAPIKeyName const names[] = {
         {"BUTTON_1", 0x01}, {"BUTTON_2", 0x02}, {"BUTTON_3", 0x04}, {"BUTTON_4", 0x05}, {"BUTTON_5", 0x06},
         {"BACKSPACE", 0x08}, {"TAB", 0x09}, {"ENTER", 0x0D}, {"SHIFT", 0x10}, {"CONTROL", 0x11}, {"ALT", 0x12},
         {"PAUSE", 0x13}, {"CAPS_LOCK", 0x14}, {"ESCAPE", 0x1B}, {"SPACE", 0x20}, {"PAGE_UP", 0x21},
@@ -38,11 +38,11 @@ static inline HarnessKeyName const* Harness_KeyNames(size_t* count) {
 
 /* Writes the name of a virtual-key code (1..255); 16 bytes are always enough.
  * Returns 0 and writes "" for another code or a buffer that is too small. */
-static inline int Harness_KeyNameOf(int code, char* out, size_t capacity) {
+static inline int LLCAPI_KeyNameOf(int code, char* out, size_t capacity) {
     char                  own[8];
     char const*           name  = own;
     size_t                count = 0, i;
-    HarnessKeyName const* names = Harness_KeyNames(&count);
+    LLCAPIKeyName const* names = LLCAPI_KeyNames(&count);
     if (!out || capacity == 0) return 0;
     out[0] = '\0';
     if (code < 1 || code > 255) return 0;
@@ -67,13 +67,13 @@ static inline int Harness_KeyNameOf(int code, char* out, size_t capacity) {
 }
 
 /* The code of one upper-case name without spaces; 0 when it is unknown. */
-static inline int Harness_KeyCodeOf(char const* name, size_t size) {
+static inline int LLCAPI_KeyCodeOf(char const* name, size_t size) {
     int code;
     for (code = 1; code <= 255; ++code) {
         char own[16];
-        if (Harness_KeyNameOf(code, own, sizeof(own)) && strlen(own) == size && memcmp(own, name, size) == 0) return code;
+        if (LLCAPI_KeyNameOf(code, own, sizeof(own)) && strlen(own) == size && memcmp(own, name, size) == 0) return code;
     }
     return 0;
 }
 
-#endif /* HARNESS_KEYS_H */
+#endif /* LLCAPI_KEYS_H */

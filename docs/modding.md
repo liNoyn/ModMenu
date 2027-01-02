@@ -11,7 +11,7 @@ Everything below is optional: ModMenu lists every mod and fills gaps from LeviMC
 | A screen registered through the C API | Opens that screen inside ModMenu |
 | `setExternalScreen` in the C API | Closes ModMenu and calls your function |
 | `open.hotkey` | Closes ModMenu and presses your menu's key |
-| Settings shared through [Harness](https://github.com/liNoyn/Harness) (`addSetting`) | Opens a screen made from them, with a tab for the mod's keys and their clashes |
+| Settings shared through the [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) (`addSetting`) | Opens a screen made from them, with a tab for the mod's keys and their clashes |
 | `config.files` | Edits the listed JSON files |
 | Nothing | Searches `config/` and root-level `config.json` / `settings.json` |
 | `"config": false` | Hidden |

@@ -1,13 +1,17 @@
 # Changelog
 
+## 0.3.1
+
+- Settings and keys that mods share are read from the [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) 0.2.0.
+
 ## 0.3.0
 
-- Mods that share settings through [Harness](https://github.com/liNoyn/Harness) get a settings screen in ModMenu without any extra work, with a tab for their keys. Other mods can open ModMenu through the key action `modmenu:open`. A screen or hotkey made for ModMenu is still preferred; the Config button opens the mod's own screen first, as in the Java Mod Menu. ModMenu does not need Harness.
+- Mods that share settings through the [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) get a settings screen in ModMenu without any extra work, with a tab for their keys. Other mods can open ModMenu through the key action `modmenu:open`. A screen or hotkey made for ModMenu is still preferred; the Config button opens the mod's own screen first, as in the Java Mod Menu. ModMenu does not need the LeviLamina C API.
 - The menu looks like Java Edition: the smooth letters of Bedrock's own menus (read from the installation, not shipped), sizes in whole GUI pixels, and buttons, sliders, tabs, badges and lists drawn after Java's and those of the Java Mod Menu.
 - The details page follows the Java Mod Menu: description, links, license, authors. Keys (with clashes), commands, "Edit in ModMenu", type, group, folder and logs appear with the new option "Keys and commands in details", which is off at first.
 - The rows of the mod list are a step smaller than the rest of the menu, so that more mods fit.
-- New settings screen for mods (C API and Harness): laid out as the options screens of Java Edition, with "Name: value" buttons in two columns, descriptions as tooltips, tabs in the middle, a search over all tabs (Ctrl+F, always shown for more than 40 settings), headings for options named "Group: option", a color picker for `#AARRGGBB` values, and whole numbers with a very wide range are typed instead of dragged.
-- Keys shared through Harness are assigned by pressing them, and removed with the button next to them.
+- New settings screen for mods (ModMenuApi and LeviLamina C API): laid out as the options screens of Java Edition, with "Name: value" buttons in two columns, descriptions as tooltips, tabs in the middle, a search over all tabs (Ctrl+F, always shown for more than 40 settings), headings for options named "Group: option", a color picker for `#AARRGGBB` values, and whole numbers with a very wide range are typed instead of dragged.
+- Keys shared through the LeviLamina C API are assigned by pressing them, and removed with the button next to them.
 - Whole-number sliders in the settings editor look like the other sliders, and READMEs no longer show `&nbsp;` and similar codes.
 - ModMenu describes itself in English, Japanese and Simplified Chinese in the mod list.
 - New icon: the one of Mod Menu for Java Edition (MIT).

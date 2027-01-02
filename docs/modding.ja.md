@@ -11,7 +11,7 @@
 | C APIで登録した画面 | ModMenu内でその画面を開く |
 | C APIの `setExternalScreen` | ModMenuを閉じて登録した関数を呼ぶ |
 | `open.hotkey` | ModMenuを閉じてMODのメニューキーを押す |
-| [Harness](https://github.com/liNoyn/Harness) で共有した設定（`addSetting`） | そこから作った画面を開く。MODのキーと重なりを示すタブも付く |
+| [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) で共有した設定（`addSetting`） | そこから作った画面を開く。MODのキーと重なりを示すタブも付く |
 | `config.files` | 指定したJSONファイルを編集 |
 | なし | `config/` 配下と、MOD直下の `config.json` / `settings.json` を探索 |
 | `"config": false` | 表示しない |

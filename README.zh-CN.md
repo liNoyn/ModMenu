@@ -6,7 +6,7 @@
 
 无需离开 Minecraft 基岩版，即可查看已安装的模组、更改设置并检查更新。外观和操作参照 Java 版的 [Mod Menu](https://github.com/TerraformersMC/ModMenu)。
 
-**版本 0.3.0** · **作者：Noyn** · **Minecraft 基岩版 1.26.60.05（Windows x64）** · **LeviLamina 26.60.x**
+**版本 0.3.1** · **作者：Noyn** · **Minecraft 基岩版 1.26.60.05（Windows x64）** · **LeviLamina 26.60.x**
 
 ![模组列表](assets/previews/list.png)
 
@@ -18,7 +18,7 @@
 lip install github.com/liNoyn/ModMenu
 ```
 
-手动安装：关闭游戏，从 [Releases](https://github.com/liNoyn/ModMenu/releases) 下载 `ModMenu-0.3.0-windows-x64.zip`，将其中的 `ModMenu` 文件夹放入所用游戏版本的 `mods` 文件夹。
+手动安装：关闭游戏，从 [Releases](https://github.com/liNoyn/ModMenu/releases) 下载 `ModMenu-0.3.1-windows-x64.zip`，将其中的 `ModMenu` 文件夹放入所用游戏版本的 `mods` 文件夹。
 
 更新时替换文件即可。设置保存在 `mods/ModMenu/config` 中，不包含在 ZIP 内。
 
@@ -42,7 +42,7 @@ lip install github.com/liNoyn/ModMenu
 
 界面支持简体中文、英语和日语，并跟随游戏的语言。在底部的**菜单设置**中可以更改语言，也可以选择是否显示各模组的按键、命令和文件夹。
 
-安装 [Harness](https://github.com/liNoyn/Harness) 后，模组在其中共享的设置和按键也会显示在 ModMenu 中，多个模组共用的按键会有标记。Harness 不是必需的。
+安装 [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) 后，模组在其中共享的设置和按键也会显示在 ModMenu 中，多个模组共用的按键会有标记。LeviLamina C API 不是必需的。
 
 ## 没有 Mods 按钮时
 

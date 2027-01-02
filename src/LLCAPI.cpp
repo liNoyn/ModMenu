@@ -1,8 +1,8 @@
-#include "ModMenu/Harness.h"
+#include "ModMenu/LLCAPI.h"
 #include "ModMenu/I18n.h"
-#include "harness/conventions.h"
-#include "harness/harness.h"
-#include "harness/keys.h"
+#include "llcapi/conventions.h"
+#include "llcapi/llcapi.h"
+#include "llcapi/keys.h"
 #include <cstring>
 #include <thread>
 
@@ -28,7 +28,7 @@ void forget() {
 }
 
 std::string text(char const* value) { return value ? value : ""; }
-// The namespace Harness gives a mod: lower case, '_' for everything unusual.
+// The namespace the LeviLamina C API gives a mod: lower case, '_' for everything unusual.
 std::string prefixOf(std::string const& mod) {
     std::string result;
     for (char c : mod) {
@@ -74,37 +74,37 @@ void group(std::vector<Option>& options) {
 }
 
 struct Settings { std::vector<api::Category> tabs; };
-void readSetting(void* user, HarnessSetting const* s) {
-    if (s->flags & HARNESS_SETTING_HIDDEN) return;
+void readSetting(void* user, LLCAPISetting const* s) {
+    if (s->flags & LLCAPI_SETTING_HIDDEN) return;
     Option o;
     o.hub = text(s->name);
     o.id = o.hub;
     o.label = text(s->label);
     o.tooltip = text(s->tooltip);
     switch (s->type) {
-    case HARNESS_VAL_BOOL: o.kind = Kind::Bool; break;
-    case HARNESS_VAL_INT:
+    case LLCAPI_VAL_BOOL: o.kind = Kind::Bool; break;
+    case LLCAPI_VAL_INT:
         o.kind = Kind::Int;
         o.imin = std::int64_t(s->min);
         o.imax = std::int64_t(s->max);
         break;
-    case HARNESS_VAL_FLOAT:
+    case LLCAPI_VAL_FLOAT:
         o.kind = Kind::Float;
         o.format = "%.2f";
         o.fmin = s->min;
         o.fmax = s->max;
         o.step = s->step;
         break;
-    case HARNESS_VAL_ENUM:
+    case LLCAPI_VAL_ENUM:
         o.kind = Kind::Enum;
         for (char const* p = s->choices; p && *p; p += std::strlen(p) + 1) o.choices.push_back(p);
         if (o.choices.empty()) return;
         break;
-    case HARNESS_VAL_STRING:
+    case LLCAPI_VAL_STRING:
         o.kind = Kind::String;
         o.maxBytes = 1024;
         break;
-    default: return;   // from a newer Harness
+    default: return;   // from a newer LeviLamina C API
     }
     auto& tabs = static_cast<Settings*>(user)->tabs;
     auto name = text(s->tab);
@@ -117,7 +117,7 @@ struct Keys {
     std::string prefix, mod;
     std::vector<Option> own, clashing, unbound;
 };
-void readKey(void* user, HarnessKey const* key) {
+void readKey(void* user, LLCAPIKey const* key) {
     auto& keys = *static_cast<Keys*>(user);
     if (!text(key->name).starts_with(keys.prefix)) return;
     Option o;
@@ -130,7 +130,7 @@ void readKey(void* user, HarnessKey const* key) {
     o.maxBytes = 256;
     (key->conflicts ? keys.clashing : o.value.empty() ? keys.unbound : keys.own).push_back(std::move(o));
 }
-void readClash(void* user, HarnessKey const* key) {
+void readClash(void* user, LLCAPIKey const* key) {
     auto& list = *static_cast<std::string*>(user);
     if (!list.empty()) list += " / ";
     list += text(key->label);
@@ -138,11 +138,11 @@ void readClash(void* user, HarnessKey const* key) {
 
 Shared build(std::string const& mod) {
     Shared result;
-    auto const* harness = Harness_Find(1);
-    if (!harness) return result;
+    auto const* hub = LLCAPI_Find(1);
+    if (!hub) return result;
     auto prefix = prefixOf(mod);
     Settings settings;
-    harness->readSettings(prefix.c_str(), readSetting, &settings);
+    hub->readSettings(prefix.c_str(), readSetting, &settings);
     if (!settings.tabs.empty()) {
         result.screen = api::Screen{};
         for (auto& tab : settings.tabs) group(tab.options);
@@ -150,11 +150,11 @@ Shared build(std::string const& mod) {
     }
 
     Keys keys{prefix, mod, {}, {}, {}};
-    harness->readKeys(readKey, &keys);
+    hub->readKeys(readKey, &keys);
     if (keys.own.empty() && keys.clashing.empty() && keys.unbound.empty()) return result;
     group(keys.own);
     group(keys.unbound);
-    api::Category tab{"harness-keys", i18n::tr("キー"), {}};
+    api::Category tab{"llcapi-keys", i18n::tr("キー"), {}};
     // Keys that other mods use as well come first, under their own heading.
     if (!keys.clashing.empty()) {
         Option heading;
@@ -162,7 +162,7 @@ Shared build(std::string const& mod) {
         tab.options.push_back(heading);
         for (auto& o : keys.clashing) {
             std::string others;
-            if (HARNESS_API_HAS(harness, readKeyConflicts)) harness->readKeyConflicts(o.hub.c_str(), readClash, &others);
+            if (LLCAPI_HAS(hub, readKeyConflicts)) hub->readKeyConflicts(o.hub.c_str(), readClash, &others);
             o.description = others;
             tab.options.push_back(std::move(o));
         }
@@ -182,11 +182,11 @@ Shared build(std::string const& mod) {
 }
 std::uint32_t typeOf(Kind kind) {
     switch (kind) {
-    case Kind::Bool: return HARNESS_VAL_BOOL;
-    case Kind::Int: return HARNESS_VAL_INT;
-    case Kind::Float: return HARNESS_VAL_FLOAT;
-    case Kind::Enum: return HARNESS_VAL_ENUM;
-    default: return HARNESS_VAL_STRING;
+    case Kind::Bool: return LLCAPI_VAL_BOOL;
+    case Kind::Int: return LLCAPI_VAL_INT;
+    case Kind::Float: return LLCAPI_VAL_FLOAT;
+    case Kind::Enum: return LLCAPI_VAL_ENUM;
+    default: return LLCAPI_VAL_STRING;
     }
 }
 Shared shared(std::string const& mod) {
@@ -194,7 +194,7 @@ Shared shared(std::string const& mod) {
         std::lock_guard lock(mutex);
         if (cache.mod == mod && GetTickCount64() < cache.until) return cache.shared;
     }
-    auto built = build(mod);   // calls into Harness: not under the lock
+    auto built = build(mod);   // calls into the LeviLamina C API: not under the lock
     std::lock_guard lock(mutex);
     cache.mod = mod;
     cache.until = GetTickCount64() + 500;
@@ -207,7 +207,7 @@ std::string keyNames(std::vector<unsigned> const& codes) {
     std::string result;
     for (auto code : codes) {
         char name[16];
-        if (Harness_KeyNameOf(int(code), name, sizeof(name))) result += (result.empty() ? "" : ",") + std::string(name);
+        if (LLCAPI_KeyNameOf(int(code), name, sizeof(name))) result += (result.empty() ? "" : ",") + std::string(name);
     }
     return result;
 }
@@ -217,65 +217,65 @@ void share() {
     // ModMenu is loaded before the LeviLamina mods, and stays until the game ends.
     std::thread([] {
         for (int i = 0; i < 600; ++i, Sleep(500)) {
-            auto const* harness = Harness_Find(1);
-            if (!harness) continue;
-            HarnessMod self{};
-            if (harness->open("ModMenu", MODMENU_VERSION, &self) != HARNESS_OK) return;
-            HarnessKey key = HARNESS_ZERO_INIT(HarnessKey);
+            auto const* hub = LLCAPI_Find(1);
+            if (!hub) continue;
+            LLCAPIMod self{};
+            if (hub->open("ModMenu", MODMENU_VERSION, &self) != LLCAPI_OK) return;
+            LLCAPIKey key = LLCAPI_ZERO_INIT(LLCAPIKey);
             key.name = "modmenu:open";
             key.label = "ModMenu: open";
             key.keys = "";
             key.onPress = [](void*) { ui::requestOpen(); };
-            HarnessId id{};
-            harness->addKey(self, &key, &id);
-            log::info("Connected to Harness");
+            LLCAPIId id{};
+            hub->addKey(self, &key, &id);
+            log::info("Connected to the LeviLamina C API");
             return;
         }
     }).detach();
 }
 void getNumber(Option const& o, std::int64_t* integer, double* real) {
-    auto const* harness = Harness_Find(1);
-    HarnessValue value = HARNESS_ZERO_INIT(HarnessValue);
-    if (!harness || harness->getSetting(o.hub.c_str(), &value) != HARNESS_OK) return;
+    auto const* hub = LLCAPI_Find(1);
+    LLCAPIValue value = LLCAPI_ZERO_INIT(LLCAPIValue);
+    if (!hub || hub->getSetting(o.hub.c_str(), &value) != LLCAPI_OK) return;
     if (integer) *integer = value.i;
     if (real) *real = value.f;
 }
 void setNumber(Option const& o, std::int64_t integer, double real) {
-    auto const* harness = Harness_Find(1);
-    HarnessValue value = HARNESS_ZERO_INIT(HarnessValue);
+    auto const* hub = LLCAPI_Find(1);
+    LLCAPIValue value = LLCAPI_ZERO_INIT(LLCAPIValue);
     value.type = typeOf(o.kind);
     value.i = integer;
     value.f = real;
-    if (harness) harness->setSetting(o.hub.c_str(), &value);
+    if (hub) hub->setSetting(o.hub.c_str(), &value);
 }
 void getText(Option const& o, std::string& result) {
     if (o.isKey) { result = o.value; return; }
-    auto const* harness = Harness_Find(1);
+    auto const* hub = LLCAPI_Find(1);
     std::vector<char> buffer(o.maxBytes, 0);
-    HarnessValue value = HARNESS_ZERO_INIT(HarnessValue);
+    LLCAPIValue value = LLCAPI_ZERO_INIT(LLCAPIValue);
     value.text = buffer.data();
     value.capacity = o.maxBytes;
-    if (harness && harness->getSetting(o.hub.c_str(), &value) == HARNESS_OK) result = buffer.data();
+    if (hub && hub->getSetting(o.hub.c_str(), &value) == LLCAPI_OK) result = buffer.data();
 }
 bool setText(Option const& o, std::string const& text) {
-    auto const* harness = Harness_Find(1);
-    if (!harness) return false;
+    auto const* hub = LLCAPI_Find(1);
+    if (!hub) return false;
     if (o.isKey) {
-        bool taken = harness->bindKey(o.hub.c_str(), text.c_str()) == HARNESS_OK;
+        bool taken = hub->bindKey(o.hub.c_str(), text.c_str()) == LLCAPI_OK;
         forget();
         return taken;
     }
     std::string copy = text;
-    HarnessValue value = HARNESS_ZERO_INIT(HarnessValue);
-    value.type = HARNESS_VAL_STRING;
+    LLCAPIValue value = LLCAPI_ZERO_INIT(LLCAPIValue);
+    value.type = LLCAPI_VAL_STRING;
     value.text = copy.data();
     value.capacity = std::uint32_t(copy.size() + 1);
-    return harness->setSetting(o.hub.c_str(), &value) == HARNESS_OK;
+    return hub->setSetting(o.hub.c_str(), &value) == LLCAPI_OK;
 }
 void saved(std::string const& mod) {
-    auto const* harness = Harness_Find(1);
+    auto const* hub = LLCAPI_Find(1);
     auto name = prefixOf(mod);
     name.pop_back();
-    if (harness) harness->notifySettingsSaved(name.c_str());
+    if (hub) hub->notifySettingsSaved(name.c_str());
 }
 }

@@ -5,7 +5,7 @@
  *     Mod B --+-- "block textures" --+-- Mod E
  *     Mod C --+                      +-- Mod F
  *
- * An offer is an ordinary Harness resource. Its type is the contract it
+ * An offer is an ordinary resource of the hub. Its type is the contract it
  * follows, so a consumer looks for the type, never for a mod. Its data is
  * text, one "key value" per line:
  *
@@ -26,14 +26,14 @@
  * Rules for the text: "prefix" appears once and lies in the provider's own
  * namespace. "priority" is optional (0). Ignore lines with unknown keys.
  *
- * Contract names: "harness.*" are the shared ones below. Anybody may use their
+ * Contract names: "llcapi.*" are the shared ones below. Anybody may use their
  * own, "<namespace>.<name>.v<number>", without asking. An incompatible change
  * needs a new number.
  *
- * harness/offers.hpp does all of this for C++20.
+ * llcapi/offers.hpp does all of this for C++20.
  */
-#ifndef HARNESS_OFFERS_H
-#define HARNESS_OFFERS_H
+#ifndef LLCAPI_OFFERS_H
+#define LLCAPI_OFFERS_H
 
 #include <stddef.h>
 #include <string.h>
@@ -43,23 +43,23 @@
  *         "textures/blocks/stone.png"
  *   type: "image/png"; readable from any thread
  * Leave out pictures that are the same as the game's. */
-#define HARNESS_CONTRACT_BLOCK_TEXTURES "harness.block-textures.v1"
+#define LLCAPI_CONTRACT_BLOCK_TEXTURES "llcapi.block-textures.v1"
 
-typedef struct HarnessOfferReader {
+typedef struct LLCAPIOfferReader {
     char const* next;
     char const* end;
-} HarnessOfferReader;
+} LLCAPIOfferReader;
 
 /* One line; key and value are not zero-terminated. */
-typedef struct HarnessOfferLine {
+typedef struct LLCAPIOfferLine {
     char const* key;
     size_t      keySize;
     char const* value;
     size_t      valueSize;
-} HarnessOfferLine;
+} LLCAPIOfferLine;
 
 /* Start with { data, data + size }. Returns 0 at the end. */
-static inline int Harness_NextOfferLine(HarnessOfferReader* reader, HarnessOfferLine* line) {
+static inline int LLCAPI_NextOfferLine(LLCAPIOfferReader* reader, LLCAPIOfferLine* line) {
     while (reader->next < reader->end) {
         char const* begin = reader->next;
         char const* stop  = (char const*)memchr(begin, '\n', (size_t)(reader->end - begin));
@@ -78,8 +78,8 @@ static inline int Harness_NextOfferLine(HarnessOfferReader* reader, HarnessOffer
     return 0;
 }
 
-static inline int Harness_OfferKeyIs(HarnessOfferLine const* line, char const* key) {
+static inline int LLCAPI_OfferKeyIs(LLCAPIOfferLine const* line, char const* key) {
     return line->keySize == strlen(key) && memcmp(line->key, key, line->keySize) == 0;
 }
 
-#endif /* HARNESS_OFFERS_H */
+#endif /* LLCAPI_OFFERS_H */

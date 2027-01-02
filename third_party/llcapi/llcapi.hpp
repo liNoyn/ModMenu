@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT
- * Header-only C++20 wrapper over the Harness C11 ABI.
+ * Header-only C++20 wrapper over the LeviLamina C API.
  */
 #pragma once
 
 #include "conventions.h"
-#include "harness.h"
+#include "llcapi.h"
 
 #include <atomic>
 #include <cstdint>
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace harness {
+namespace llcapi {
 
 namespace detail {
 
@@ -115,7 +115,7 @@ struct SettingSnapshot {
 class Resource {
 public:
     Resource() = default;
-    Resource(HarnessApi const* api, HarnessResource res) noexcept : mApi(api), mRes(res) {}
+    Resource(LLCAPITable const* api, LLCAPIResource res) noexcept : mApi(api), mRes(res) {}
     ~Resource() { reset(); }
 
     Resource(Resource const&)            = delete;
@@ -167,14 +167,14 @@ public:
     }
 
 private:
-    HarnessApi const* mApi{};
-    HarnessResource   mRes{};
+    LLCAPITable const* mApi{};
+    LLCAPIResource   mRes{};
 };
 
 class DispatchResult {
 public:
     DispatchResult() = default;
-    DispatchResult(HarnessApi const* api, HarnessDispatchResult res, HarnessStatus status = HARNESS_OK) noexcept
+    DispatchResult(LLCAPITable const* api, LLCAPIDispatchResult res, LLCAPIStatus status = LLCAPI_OK) noexcept
         : mApi(api), mRes(res), mStatus(status) {}
     ~DispatchResult() { reset(); }
 
@@ -197,8 +197,8 @@ public:
         return *this;
     }
 
-    /* HARNESS_OK, HARNESS_E_CANCELLED, or why the event was not sent at all. */
-    HarnessStatus status() const noexcept { return mStatus; }
+    /* LLCAPI_OK, LLCAPI_E_CANCELLED, or why the event was not sent at all. */
+    LLCAPIStatus status() const noexcept { return mStatus; }
     bool        cancelled() const noexcept { return mRes.cancelled != 0; }
     bool        modified() const noexcept { return mRes.modified != 0; }
     void const* data() const noexcept { return mRes.data; }
@@ -229,16 +229,16 @@ public:
     }
 
 private:
-    HarnessApi const*     mApi{};
-    HarnessDispatchResult mRes{};
-    HarnessStatus         mStatus{HARNESS_E_MOD};
+    LLCAPITable const*     mApi{};
+    LLCAPIDispatchResult mRes{};
+    LLCAPIStatus         mStatus{LLCAPI_E_MOD};
 };
 
 template <typename T>
 class ServiceLease {
 public:
     ServiceLease() = default;
-    ServiceLease(HarnessApi const* api, HarnessServiceLease lease) noexcept : mApi(api), mLease(lease) {}
+    ServiceLease(LLCAPITable const* api, LLCAPIServiceLease lease) noexcept : mApi(api), mLease(lease) {}
     ~ServiceLease() { reset(); }
 
     ServiceLease(ServiceLease const&)            = delete;
@@ -279,38 +279,38 @@ public:
     }
 
 private:
-    HarnessApi const*   mApi{};
-    HarnessServiceLease mLease{};
+    LLCAPITable const*   mApi{};
+    LLCAPIServiceLease mLease{};
 };
 
 class EventContext {
 public:
-    EventContext(HarnessApi const* api, HarnessEventCtx* ctx) noexcept : mApi(api), mCtx(ctx) {}
+    EventContext(LLCAPITable const* api, LLCAPIEventCtx* ctx) noexcept : mApi(api), mCtx(ctx) {}
 
     explicit operator bool() const noexcept { return mApi != nullptr && mCtx != nullptr; }
-    HarnessEventCtx* raw() const noexcept { return mCtx; }
+    LLCAPIEventCtx* raw() const noexcept { return mCtx; }
 
-    HarnessStatus cancel() const noexcept {
-        return (mApi && mCtx) ? mApi->cancelEvent(mCtx) : HARNESS_E_ARGUMENT;
+    LLCAPIStatus cancel() const noexcept {
+        return (mApi && mCtx) ? mApi->cancelEvent(mCtx) : LLCAPI_E_ARGUMENT;
     }
 
-    HarnessStatus rewrite(void const* data, uint32_t size) const noexcept {
-        return (mApi && mCtx) ? mApi->rewriteEvent(mCtx, data, size) : HARNESS_E_ARGUMENT;
+    LLCAPIStatus rewrite(void const* data, uint32_t size) const noexcept {
+        return (mApi && mCtx) ? mApi->rewriteEvent(mCtx, data, size) : LLCAPI_E_ARGUMENT;
     }
 
-    HarnessStatus rewrite(std::string_view text) const noexcept {
+    LLCAPIStatus rewrite(std::string_view text) const noexcept {
         return rewrite(text.data(), static_cast<uint32_t>(text.size()));
     }
 
     template <typename T>
         requires std::is_trivially_copyable_v<T>
-    HarnessStatus rewritePod(T const& value) const noexcept {
+    LLCAPIStatus rewritePod(T const& value) const noexcept {
         return rewrite(&value, static_cast<uint32_t>(sizeof(T)));
     }
 
 private:
-    HarnessApi const* mApi{};
-    HarnessEventCtx*  mCtx{};
+    LLCAPITable const* mApi{};
+    LLCAPIEventCtx*  mCtx{};
 };
 
 /* ---- Client ------------------------------------------------------------- */
@@ -320,7 +320,7 @@ class Client;
 class ScopedRegistration {
 public:
     ScopedRegistration() = default;
-    ScopedRegistration(Client* client, HarnessId id) noexcept : mClient(client), mId(id) {}
+    ScopedRegistration(Client* client, LLCAPIId id) noexcept : mClient(client), mId(id) {}
     ~ScopedRegistration();
 
     ScopedRegistration(ScopedRegistration const&)            = delete;
@@ -333,10 +333,10 @@ public:
     ScopedRegistration& operator=(ScopedRegistration&& other) noexcept;
 
     explicit operator bool() const noexcept { return mClient != nullptr && mId != 0; }
-    HarnessId id() const noexcept { return mId; }
+    LLCAPIId id() const noexcept { return mId; }
     void      reset();
-    HarnessId release() noexcept {
-        HarnessId out = mId;
+    LLCAPIId release() noexcept {
+        LLCAPIId out = mId;
         mClient       = nullptr;
         mId           = 0;
         return out;
@@ -344,7 +344,7 @@ public:
 
 private:
     Client*   mClient{};
-    HarnessId mId{};
+    LLCAPIId mId{};
 };
 
 class Client {
@@ -356,28 +356,28 @@ public:
     Client& operator=(Client const&) = delete;
 
     bool connect(char const* name, char const* version, uint32_t minVersion = 1u) {
-        return connectWith(Harness_Find(minVersion), name, version);
+        return connectWith(LLCAPI_Find(minVersion), name, version);
     }
 
-    bool connectWith(HarnessApi const* api, char const* name, char const* version) {
+    bool connectWith(LLCAPITable const* api, char const* name, char const* version) {
         (void)close();
         if (!api) return false;
-        HarnessMod handle = 0;
-        if (api->open(name, version, &handle) != HARNESS_OK) return false;
+        LLCAPIMod handle = 0;
+        if (api->open(name, version, &handle) != LLCAPI_OK) return false;
         mApi = api;
         mMod = handle;
         return true;
     }
 
-    HarnessStatus close() {
-        HarnessStatus status = HARNESS_OK;
+    LLCAPIStatus close() {
+        LLCAPIStatus status = LLCAPI_OK;
         if (mApi && mMod) {
             status = mApi->close(mMod);
         }
         mApi = nullptr;
         mMod = 0;
 
-        std::unordered_map<HarnessId, std::shared_ptr<void>> owned;
+        std::unordered_map<LLCAPIId, std::shared_ptr<void>> owned;
         std::shared_ptr<void>                                onSave;
         std::unordered_map<uint64_t, std::shared_ptr<void>>  tasks;
         {
@@ -393,13 +393,13 @@ public:
     }
 
     explicit operator bool() const noexcept { return mApi != nullptr && mMod != 0; }
-    HarnessApi const* api() const noexcept { return mApi; }
-    HarnessMod        handle() const noexcept { return mMod; }
+    LLCAPITable const* api() const noexcept { return mApi; }
+    LLCAPIMod        handle() const noexcept { return mMod; }
 
-    HarnessStatus remove(HarnessId id) {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessStatus st = mApi->remove(mMod, id);
-        if (st == HARNESS_OK || st == HARNESS_E_BUSY) {
+    LLCAPIStatus remove(LLCAPIId id) {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIStatus st = mApi->remove(mMod, id);
+        if (st == LLCAPI_OK || st == LLCAPI_E_BUSY) {
             std::shared_ptr<void> removed;
             {
                 std::lock_guard lock(mOwnedMutex);
@@ -416,19 +416,19 @@ public:
 
     /* ---- Logging & Introspection ---------------------------------------- */
 
-    HarnessStatus log(int32_t level, char const* text) const {
-        return *this ? mApi->log(mMod, level, text) : HARNESS_E_MOD;
+    LLCAPIStatus log(int32_t level, char const* text) const {
+        return *this ? mApi->log(mMod, level, text) : LLCAPI_E_MOD;
     }
-    HarnessStatus logError(char const* text) const { return log(HARNESS_LOG_ERROR, text); }
-    HarnessStatus logWarn(char const* text) const { return log(HARNESS_LOG_WARN, text); }
-    HarnessStatus logInfo(char const* text) const { return log(HARNESS_LOG_INFO, text); }
-    HarnessStatus logDebug(char const* text) const { return log(HARNESS_LOG_DEBUG, text); }
+    LLCAPIStatus logError(char const* text) const { return log(LLCAPI_LOG_ERROR, text); }
+    LLCAPIStatus logWarn(char const* text) const { return log(LLCAPI_LOG_WARN, text); }
+    LLCAPIStatus logInfo(char const* text) const { return log(LLCAPI_LOG_INFO, text); }
+    LLCAPIStatus logDebug(char const* text) const { return log(LLCAPI_LOG_DEBUG, text); }
 
     std::vector<ModSnapshot> readMods() const {
         std::vector<ModSnapshot> out;
         if (!*this) return out;
         mApi->readMods(
-            [](void* u, HarnessModInfo const* info) {
+            [](void* u, LLCAPIModInfo const* info) {
                 static_cast<std::vector<ModSnapshot>*>(u)->push_back({
                     info->name ? info->name : "",
                     info->version ? info->version : "",
@@ -445,7 +445,7 @@ public:
         std::optional<ModSnapshot> out;
         if (mApi->getModInfo(
                 nameOrNamespace,
-                [](void* u, HarnessModInfo const* info) {
+                [](void* u, LLCAPIModInfo const* info) {
                     *static_cast<std::optional<ModSnapshot>*>(u) = ModSnapshot{
                         info->name ? info->name : "",
                         info->version ? info->version : "",
@@ -453,24 +453,24 @@ public:
                     };
                 },
                 &out
-            ) != HARNESS_OK) {
+            ) != LLCAPI_OK) {
             return std::nullopt;
         }
         return out;
     }
 
-    std::optional<HarnessStats> getStats() const {
+    std::optional<LLCAPIStats> getStats() const {
         if (!*this) return std::nullopt;
-        HarnessStats stats = HARNESS_ZERO_INIT(HarnessStats);
-        if (mApi->getStats(&stats) != HARNESS_OK) return std::nullopt;
+        LLCAPIStats stats = LLCAPI_ZERO_INIT(LLCAPIStats);
+        if (mApi->getStats(&stats) != LLCAPI_OK) return std::nullopt;
         return stats;
     }
 
     bool isMainThread() const { return *this && mApi->isMainThread() != 0; }
 
-    HarnessStatus runOnMainThread(std::function<void()> fn) {
-        if (!*this) return HARNESS_E_MOD;
-        if (!fn) return HARNESS_E_ARGUMENT;
+    LLCAPIStatus runOnMainThread(std::function<void()> fn) {
+        if (!*this) return LLCAPI_E_MOD;
+        if (!fn) return LLCAPI_E_ARGUMENT;
         struct TaskBox {
             Client*               owner;
             uint64_t              token;
@@ -485,7 +485,7 @@ public:
             raw      = box.get();
             mPendingTasks.emplace(token, std::move(box));
         }
-        HarnessStatus st = mApi->runOnMainThread(
+        LLCAPIStatus st = mApi->runOnMainThread(
             mMod,
             [](void* user) {
                 detail::CallbackScope scope;
@@ -503,7 +503,7 @@ public:
             },
             raw
         );
-        if (st != HARNESS_OK) {
+        if (st != LLCAPI_OK) {
             std::lock_guard lock(mOwnedMutex);
             mPendingTasks.erase(token);
         }
@@ -512,53 +512,53 @@ public:
 
     /* ---- Events --------------------------------------------------------- */
 
-    HarnessId on(
+    LLCAPIId on(
         char const*                                                pattern,
-        std::function<void(HarnessEvent const&, HarnessEventCtx*)> fn,
+        std::function<void(LLCAPIEvent const&, LLCAPIEventCtx*)> fn,
         int32_t                                                    priority = 0,
         uint32_t                                                   flags    = 0
     ) {
         if (!*this || !fn) return 0;
-        using FnType = std::function<void(HarnessEvent const&, HarnessEventCtx*)>;
+        using FnType = std::function<void(LLCAPIEvent const&, LLCAPIEventCtx*)>;
         auto holder  = std::make_shared<FnType>(std::move(fn));
 
-        HarnessSubscribeDesc desc = HARNESS_ZERO_INIT(HarnessSubscribeDesc);
+        LLCAPISubscribeDesc desc = LLCAPI_ZERO_INIT(LLCAPISubscribeDesc);
         desc.flags                = flags;
         desc.priority             = priority;
         desc.pattern              = pattern;
-        desc.callback             = [](void* user, HarnessEvent const* ev, HarnessEventCtx* ctx) {
+        desc.callback             = [](void* user, LLCAPIEvent const* ev, LLCAPIEventCtx* ctx) {
             detail::CallbackScope scope;
             (*static_cast<FnType*>(user))(*ev, ctx);
         };
         desc.user = holder.get();
 
-        HarnessId id = 0;
-        if (mApi->subscribe(mMod, &desc, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->subscribe(mMod, &desc, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
     ScopedRegistration onScoped(
         char const*                                                pattern,
-        std::function<void(HarnessEvent const&, HarnessEventCtx*)> fn,
+        std::function<void(LLCAPIEvent const&, LLCAPIEventCtx*)> fn,
         int32_t                                                    priority = 0,
         uint32_t                                                   flags    = 0
     ) {
         return ScopedRegistration(this, on(pattern, std::move(fn), priority, flags));
     }
 
-    HarnessStatus publish(char const* event, void const* data = nullptr, uint32_t size = 0) const {
-        if (!*this) return HARNESS_E_MOD;
+    LLCAPIStatus publish(char const* event, void const* data = nullptr, uint32_t size = 0) const {
+        if (!*this) return LLCAPI_E_MOD;
         return mApi->publish(mMod, event, data, size);
     }
 
-    HarnessStatus publish(char const* event, std::string_view text) const {
+    LLCAPIStatus publish(char const* event, std::string_view text) const {
         return publish(event, text.data(), static_cast<uint32_t>(text.size()));
     }
 
     template <typename T>
         requires std::is_trivially_copyable_v<T>
-    HarnessStatus publishPod(char const* event, T const& value) const {
+    LLCAPIStatus publishPod(char const* event, T const& value) const {
         return publish(event, &value, static_cast<uint32_t>(sizeof(T)));
     }
 
@@ -566,17 +566,17 @@ public:
         char const* event,
         void const* data  = nullptr,
         uint32_t    size  = 0,
-        uint32_t    flags = HARNESS_EVENT_CANCELLABLE | HARNESS_EVENT_MUTABLE
+        uint32_t    flags = LLCAPI_EVENT_CANCELLABLE | LLCAPI_EVENT_MUTABLE
     ) const {
         if (!*this) return {};
-        HarnessDispatchReq req = HARNESS_ZERO_INIT(HarnessDispatchReq);
+        LLCAPIDispatchReq req = LLCAPI_ZERO_INIT(LLCAPIDispatchReq);
         req.flags              = flags;
         req.name               = event;
         req.data               = data;
         req.size               = size;
 
-        HarnessDispatchResult res = HARNESS_ZERO_INIT(HarnessDispatchResult);
-        HarnessStatus status = mApi->dispatchEvent(mMod, &req, &res);
+        LLCAPIDispatchResult res = LLCAPI_ZERO_INIT(LLCAPIDispatchResult);
+        LLCAPIStatus status = mApi->dispatchEvent(mMod, &req, &res);
         return DispatchResult(mApi, res, status);
     }
 
@@ -585,57 +585,57 @@ public:
     DispatchResult dispatchPod(
         char const* event,
         T const&    value,
-        uint32_t    flags = HARNESS_EVENT_CANCELLABLE | HARNESS_EVENT_MUTABLE
+        uint32_t    flags = LLCAPI_EVENT_CANCELLABLE | LLCAPI_EVENT_MUTABLE
     ) const {
         return dispatch(event, &value, static_cast<uint32_t>(sizeof(T)), flags);
     }
 
     /* ---- Resources ------------------------------------------------------ */
 
-    HarnessStatus setResource(char const* name, char const* type, void const* data, uint64_t size) const {
-        if (!*this) return HARNESS_E_MOD;
+    LLCAPIStatus setResource(char const* name, char const* type, void const* data, uint64_t size) const {
+        if (!*this) return LLCAPI_E_MOD;
         return mApi->setResource(mMod, name, type, data, size);
     }
 
-    HarnessStatus setResource(char const* name, char const* type, std::string_view text) const {
+    LLCAPIStatus setResource(char const* name, char const* type, std::string_view text) const {
         return setResource(name, type, text.data(), text.size());
     }
 
     template <typename T>
         requires std::is_trivially_copyable_v<T>
-    HarnessStatus setResourcePod(char const* name, char const* type, T const& value) const {
+    LLCAPIStatus setResourcePod(char const* name, char const* type, T const& value) const {
         return setResource(name, type, &value, sizeof(T));
     }
 
-    HarnessStatus clearResource(char const* name) const {
-        if (!*this) return HARNESS_E_MOD;
+    LLCAPIStatus clearResource(char const* name) const {
+        if (!*this) return LLCAPI_E_MOD;
         return mApi->clearResource(mMod, name);
     }
 
-    HarnessId provideResources(char const* prefix, std::function<void(char const*, HarnessReply*)> fn) {
+    LLCAPIId provideResources(char const* prefix, std::function<void(char const*, LLCAPIReply*)> fn) {
         if (!*this || !fn) return 0;
-        using FnType = std::function<void(char const*, HarnessReply*)>;
+        using FnType = std::function<void(char const*, LLCAPIReply*)>;
         auto      holder = std::make_shared<FnType>(std::move(fn));
-        HarnessId id     = 0;
+        LLCAPIId id     = 0;
         auto      st     = mApi->provideResources(
             mMod,
             prefix,
-            [](void* user, char const* name, HarnessReply* reply) {
+            [](void* user, char const* name, LLCAPIReply* reply) {
                 detail::CallbackScope scope;
                 (*static_cast<FnType*>(user))(name, reply);
             },
             holder.get(),
             &id
         );
-        if (st != HARNESS_OK) return 0;
+        if (st != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
     Resource acquireResource(char const* name) const {
         if (!*this) return {};
-        HarnessResource res = HARNESS_ZERO_INIT(HarnessResource);
-        if (mApi->acquireResource(name, &res) != HARNESS_OK) return {};
+        LLCAPIResource res = LLCAPI_ZERO_INIT(LLCAPIResource);
+        if (mApi->acquireResource(name, &res) != LLCAPI_OK) return {};
         return Resource(mApi, res);
     }
 
@@ -648,7 +648,7 @@ public:
         if (!*this) return out;
         mApi->readResources(
             prefix,
-            [](void* u, HarnessResourceInfo const* info) {
+            [](void* u, LLCAPIResourceInfo const* info) {
                 static_cast<std::vector<ResourceSnapshot>*>(u)->push_back({
                     info->name ? info->name : "",
                     info->type ? info->type : "",
@@ -664,25 +664,25 @@ public:
     /* ---- Typed Services ------------------------------------------------- */
 
     template <typename T>
-    HarnessId addService(char const* name, uint32_t version, T const* table) {
+    LLCAPIId addService(char const* name, uint32_t version, T const* table) {
         if (!*this) return 0;
-        HarnessId id = 0;
-        return mApi->addService(mMod, name, version, table, &id) == HARNESS_OK ? id : 0;
+        LLCAPIId id = 0;
+        return mApi->addService(mMod, name, version, table, &id) == LLCAPI_OK ? id : 0;
     }
 
     template <typename T>
     T const* getService(char const* name, uint32_t minVersion = 1, uint32_t* outVersion = nullptr) const {
         if (!*this) return nullptr;
         void const* table = nullptr;
-        if (mApi->getService(name, minVersion, &table, outVersion) != HARNESS_OK) return nullptr;
+        if (mApi->getService(name, minVersion, &table, outVersion) != LLCAPI_OK) return nullptr;
         return static_cast<T const*>(table);
     }
 
     template <typename T>
     ServiceLease<T> acquireService(char const* name, uint32_t minVersion = 1) const {
         if (!*this) return {};
-        HarnessServiceLease lease = HARNESS_ZERO_INIT(HarnessServiceLease);
-        if (mApi->acquireService(name, minVersion, &lease) != HARNESS_OK) return {};
+        LLCAPIServiceLease lease = LLCAPI_ZERO_INIT(LLCAPIServiceLease);
+        if (mApi->acquireService(name, minVersion, &lease) != LLCAPI_OK) return {};
         return ServiceLease<T>(mApi, lease);
     }
 
@@ -691,7 +691,7 @@ public:
         if (!*this) return out;
         mApi->readServices(
             prefix,
-            [](void* u, HarnessServiceInfo const* info) {
+            [](void* u, LLCAPIServiceInfo const* info) {
                 static_cast<std::vector<ServiceSnapshot>*>(u)->push_back({
                     info->name ? info->name : "",
                     info->owner ? info->owner : "",
@@ -705,15 +705,15 @@ public:
 
     /* ---- HUD ------------------------------------------------------------ */
 
-    HarnessStatus setHudLine(
+    LLCAPIStatus setHudLine(
         char const* name,
         char const* text,
         int32_t     order = 0,
         uint32_t    color = 0,
         char const* group = nullptr
     ) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessHudLine line = HARNESS_ZERO_INIT(HarnessHudLine);
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIHudLine line = LLCAPI_ZERO_INIT(LLCAPIHudLine);
         line.color          = color;
         line.order          = order;
         line.name           = name;
@@ -722,8 +722,8 @@ public:
         return mApi->setHudLine(mMod, &line);
     }
 
-    HarnessStatus clearHudLine(char const* name) const {
-        return *this ? mApi->clearHudLine(mMod, name) : HARNESS_E_MOD;
+    LLCAPIStatus clearHudLine(char const* name) const {
+        return *this ? mApi->clearHudLine(mMod, name) : LLCAPI_E_MOD;
     }
 
     uint64_t hudRevision() const { return *this ? mApi->hudRevision() : 0; }
@@ -732,7 +732,7 @@ public:
         std::vector<HudLineSnapshot> out;
         if (!*this) return out;
         mApi->readHud(
-            [](void* u, HarnessHudLine const* l) {
+            [](void* u, LLCAPIHudLine const* l) {
                 static_cast<std::vector<HudLineSnapshot>*>(u)->push_back({
                     l->name ? l->name : "",
                     l->group ? l->group : "",
@@ -748,7 +748,7 @@ public:
 
     /* ---- Keys ----------------------------------------------------------- */
 
-    HarnessId addKey(
+    LLCAPIId addKey(
         char const*                      name,
         char const*                      label,
         char const*                      keys,
@@ -762,7 +762,7 @@ public:
             std::function<bool(char const*)> bind;
         };
         auto       holder = std::make_shared<KeyCb>(KeyCb{std::move(onPress), std::move(onBind)});
-        HarnessKey key    = HARNESS_ZERO_INIT(HarnessKey);
+        LLCAPIKey key    = LLCAPI_ZERO_INIT(LLCAPIKey);
         key.name          = name;
         key.label         = label;
         key.keys          = keys;
@@ -780,20 +780,20 @@ public:
                 return static_cast<KeyCb*>(u)->bind(k) ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addKey(mMod, &key, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addKey(mMod, &key, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessStatus updateKey(char const* name, char const* keys) const {
-        return *this ? mApi->updateKey(mMod, name, keys) : HARNESS_E_MOD;
+    LLCAPIStatus updateKey(char const* name, char const* keys) const {
+        return *this ? mApi->updateKey(mMod, name, keys) : LLCAPI_E_MOD;
     }
-    HarnessStatus bindKey(char const* name, char const* keys) const {
-        return *this ? mApi->bindKey(name, keys) : HARNESS_E_MOD;
+    LLCAPIStatus bindKey(char const* name, char const* keys) const {
+        return *this ? mApi->bindKey(name, keys) : LLCAPI_E_MOD;
     }
-    HarnessStatus pressKey(char const* name) const {
-        return *this ? mApi->pressKey(name) : HARNESS_E_MOD;
+    LLCAPIStatus pressKey(char const* name) const {
+        return *this ? mApi->pressKey(name) : LLCAPI_E_MOD;
     }
 
     std::vector<KeySnapshot> readKeys() const {
@@ -804,13 +804,13 @@ public:
     /* The keys of other mods that clash with this one. */
     std::vector<KeySnapshot> readKeyConflicts(char const* name) const {
         std::vector<KeySnapshot> out;
-        if (*this && HARNESS_API_HAS(mApi, readKeyConflicts)) mApi->readKeyConflicts(name, collectKey, &out);
+        if (*this && LLCAPI_HAS(mApi, readKeyConflicts)) mApi->readKeyConflicts(name, collectKey, &out);
         return out;
     }
 
     /* ---- Settings ------------------------------------------------------- */
 
-    HarnessId addToggle(
+    LLCAPIId addToggle(
         char const*               name,
         char const*               label,
         std::function<bool()>     get,
@@ -825,31 +825,31 @@ public:
             std::function<bool(bool)> set;
         };
         auto           holder = std::make_shared<BoolCb>(BoolCb{std::move(get), std::move(set)});
-        HarnessSetting s      = HARNESS_ZERO_INIT(HarnessSetting);
-        s.type                = HARNESS_VAL_BOOL;
+        LLCAPISetting s      = LLCAPI_ZERO_INIT(LLCAPISetting);
+        s.type                = LLCAPI_VAL_BOOL;
         s.flags               = flags;
         s.name                = name;
         s.tab                 = tab;
         s.label               = label;
         s.tooltip             = tooltip;
         s.user                = holder.get();
-        s.get                 = [](void* u, HarnessValue* out) {
+        s.get                 = [](void* u, LLCAPIValue* out) {
             detail::CallbackScope scope;
             out->i = static_cast<BoolCb*>(u)->get() ? 1 : 0;
         };
         if (holder->set) {
-            s.set = [](void* u, HarnessValue const* v) -> int {
+            s.set = [](void* u, LLCAPIValue const* v) -> int {
                 detail::CallbackScope scope;
                 return static_cast<BoolCb*>(u)->set(v->i != 0) ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addSetting(mMod, &s, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addSetting(mMod, &s, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessId addInt(
+    LLCAPIId addInt(
         char const*                  name,
         char const*                  label,
         int64_t                      minVal,
@@ -866,8 +866,8 @@ public:
             std::function<bool(int64_t)> set;
         };
         auto           holder = std::make_shared<IntCb>(IntCb{std::move(get), std::move(set)});
-        HarnessSetting s      = HARNESS_ZERO_INIT(HarnessSetting);
-        s.type                = HARNESS_VAL_INT;
+        LLCAPISetting s      = LLCAPI_ZERO_INIT(LLCAPISetting);
+        s.type                = LLCAPI_VAL_INT;
         s.flags               = flags;
         s.name                = name;
         s.tab                 = tab;
@@ -876,23 +876,23 @@ public:
         s.min                 = static_cast<double>(minVal);
         s.max                 = static_cast<double>(maxVal);
         s.user                = holder.get();
-        s.get                 = [](void* u, HarnessValue* out) {
+        s.get                 = [](void* u, LLCAPIValue* out) {
             detail::CallbackScope scope;
             out->i = static_cast<IntCb*>(u)->get();
         };
         if (holder->set) {
-            s.set = [](void* u, HarnessValue const* v) -> int {
+            s.set = [](void* u, LLCAPIValue const* v) -> int {
                 detail::CallbackScope scope;
                 return static_cast<IntCb*>(u)->set(v->i) ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addSetting(mMod, &s, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addSetting(mMod, &s, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessId addFloat(
+    LLCAPIId addFloat(
         char const*                 name,
         char const*                 label,
         double                      minVal,
@@ -910,8 +910,8 @@ public:
             std::function<bool(double)> set;
         };
         auto           holder = std::make_shared<FloatCb>(FloatCb{std::move(get), std::move(set)});
-        HarnessSetting s      = HARNESS_ZERO_INIT(HarnessSetting);
-        s.type                = HARNESS_VAL_FLOAT;
+        LLCAPISetting s      = LLCAPI_ZERO_INIT(LLCAPISetting);
+        s.type                = LLCAPI_VAL_FLOAT;
         s.flags               = flags;
         s.name                = name;
         s.tab                 = tab;
@@ -921,23 +921,23 @@ public:
         s.max                 = maxVal;
         s.step                = step;
         s.user                = holder.get();
-        s.get                 = [](void* u, HarnessValue* out) {
+        s.get                 = [](void* u, LLCAPIValue* out) {
             detail::CallbackScope scope;
             out->f = static_cast<FloatCb*>(u)->get();
         };
         if (holder->set) {
-            s.set = [](void* u, HarnessValue const* v) -> int {
+            s.set = [](void* u, LLCAPIValue const* v) -> int {
                 detail::CallbackScope scope;
                 return static_cast<FloatCb*>(u)->set(v->f) ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addSetting(mMod, &s, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addSetting(mMod, &s, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessId addEnum(
+    LLCAPIId addEnum(
         char const*                     name,
         char const*                     label,
         std::vector<std::string> const& choices,
@@ -961,8 +961,8 @@ public:
         packed.push_back('\0');
 
         auto           holder = std::make_shared<EnumCb>(EnumCb{std::move(get), std::move(set)});
-        HarnessSetting s      = HARNESS_ZERO_INIT(HarnessSetting);
-        s.type                = HARNESS_VAL_ENUM;
+        LLCAPISetting s      = LLCAPI_ZERO_INIT(LLCAPISetting);
+        s.type                = LLCAPI_VAL_ENUM;
         s.flags               = flags;
         s.name                = name;
         s.tab                 = tab;
@@ -970,23 +970,23 @@ public:
         s.tooltip             = tooltip;
         s.choices             = packed.data();
         s.user                = holder.get();
-        s.get                 = [](void* u, HarnessValue* out) {
+        s.get                 = [](void* u, LLCAPIValue* out) {
             detail::CallbackScope scope;
             out->i = static_cast<EnumCb*>(u)->get();
         };
         if (holder->set) {
-            s.set = [](void* u, HarnessValue const* v) -> int {
+            s.set = [](void* u, LLCAPIValue const* v) -> int {
                 detail::CallbackScope scope;
                 return static_cast<EnumCb*>(u)->set(v->i) ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addSetting(mMod, &s, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addSetting(mMod, &s, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessId addString(
+    LLCAPIId addString(
         char const*                      name,
         char const*                      label,
         std::function<std::string()>     get,
@@ -1001,36 +1001,36 @@ public:
             std::function<bool(char const*)> set;
         };
         auto           holder = std::make_shared<StrCb>(StrCb{std::move(get), std::move(set)});
-        HarnessSetting s      = HARNESS_ZERO_INIT(HarnessSetting);
-        s.type                = HARNESS_VAL_STRING;
+        LLCAPISetting s      = LLCAPI_ZERO_INIT(LLCAPISetting);
+        s.type                = LLCAPI_VAL_STRING;
         s.flags               = flags;
         s.name                = name;
         s.tab                 = tab;
         s.label               = label;
         s.tooltip             = tooltip;
         s.user                = holder.get();
-        s.get                 = [](void* u, HarnessValue* out) {
+        s.get                 = [](void* u, LLCAPIValue* out) {
             detail::CallbackScope scope;
             std::string           val = static_cast<StrCb*>(u)->get();
-            Harness_WriteStringValue(out->text, out->capacity, val.c_str());
+            LLCAPI_WriteStringValue(out->text, out->capacity, val.c_str());
         };
         if (holder->set) {
-            s.set = [](void* u, HarnessValue const* v) -> int {
+            s.set = [](void* u, LLCAPIValue const* v) -> int {
                 detail::CallbackScope scope;
                 return static_cast<StrCb*>(u)->set(v->text ? v->text : "") ? 1 : 0;
             };
         }
-        HarnessId id = 0;
-        if (mApi->addSetting(mMod, &s, &id) != HARNESS_OK) return 0;
+        LLCAPIId id = 0;
+        if (mApi->addSetting(mMod, &s, &id) != LLCAPI_OK) return 0;
         trackById(id, std::move(holder));
         return id;
     }
 
-    HarnessStatus setOnSave(std::function<void()> fn) {
-        if (!*this) return HARNESS_E_MOD;
+    LLCAPIStatus setOnSave(std::function<void()> fn) {
+        if (!*this) return LLCAPI_E_MOD;
         if (!fn) {
-            HarnessStatus st = mApi->setOnSave(mMod, nullptr, nullptr);
-            if (st == HARNESS_OK) {
+            LLCAPIStatus st = mApi->setOnSave(mMod, nullptr, nullptr);
+            if (st == LLCAPI_OK) {
                 std::shared_ptr<void> old;
                 {
                     std::lock_guard lock(mOwnedMutex);
@@ -1041,7 +1041,7 @@ public:
             return st;
         }
         auto          holder = std::make_shared<std::function<void()>>(std::move(fn));
-        HarnessStatus st     = mApi->setOnSave(
+        LLCAPIStatus st     = mApi->setOnSave(
             mMod,
             [](void* u) {
                 detail::CallbackScope scope;
@@ -1049,7 +1049,7 @@ public:
             },
             holder.get()
         );
-        if (st == HARNESS_OK) {
+        if (st == LLCAPI_OK) {
             std::shared_ptr<void> old;
             {
                 std::lock_guard lock(mOwnedMutex);
@@ -1061,21 +1061,21 @@ public:
         return st;
     }
 
-    HarnessStatus notifySettingsSaved(char const* modNameOrNull = nullptr) const {
-        return *this ? mApi->notifySettingsSaved(modNameOrNull) : HARNESS_E_MOD;
+    LLCAPIStatus notifySettingsSaved(char const* modNameOrNull = nullptr) const {
+        return *this ? mApi->notifySettingsSaved(modNameOrNull) : LLCAPI_E_MOD;
     }
 
     std::optional<bool> getBool(char const* name) const {
         if (!*this) return std::nullopt;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        if (mApi->getSetting(name, &v) != HARNESS_OK || v.type != HARNESS_VAL_BOOL) return std::nullopt;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        if (mApi->getSetting(name, &v) != LLCAPI_OK || v.type != LLCAPI_VAL_BOOL) return std::nullopt;
         return v.i != 0;
     }
 
     std::optional<int64_t> getInt(char const* name) const {
         if (!*this) return std::nullopt;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        if (mApi->getSetting(name, &v) != HARNESS_OK || (v.type != HARNESS_VAL_INT && v.type != HARNESS_VAL_ENUM)) {
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        if (mApi->getSetting(name, &v) != LLCAPI_OK || (v.type != LLCAPI_VAL_INT && v.type != LLCAPI_VAL_ENUM)) {
             return std::nullopt;
         }
         return v.i;
@@ -1083,58 +1083,58 @@ public:
 
     std::optional<double> getFloat(char const* name) const {
         if (!*this) return std::nullopt;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        if (mApi->getSetting(name, &v) != HARNESS_OK || v.type != HARNESS_VAL_FLOAT) return std::nullopt;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        if (mApi->getSetting(name, &v) != LLCAPI_OK || v.type != LLCAPI_VAL_FLOAT) return std::nullopt;
         return v.f;
     }
 
     std::optional<std::string> getString(char const* name, uint32_t maxBytes = 1024) const {
         if (!*this || maxBytes == 0) return std::nullopt;
         std::string  buf(maxBytes, '\0');
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
         v.text         = buf.data();
         v.capacity     = maxBytes;
-        if (mApi->getSetting(name, &v) != HARNESS_OK || v.type != HARNESS_VAL_STRING) return std::nullopt;
+        if (mApi->getSetting(name, &v) != LLCAPI_OK || v.type != LLCAPI_VAL_STRING) return std::nullopt;
         buf.resize(std::strlen(buf.c_str()));
         return buf;
     }
 
-    HarnessStatus setBool(char const* name, bool val) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        v.type         = HARNESS_VAL_BOOL;
+    LLCAPIStatus setBool(char const* name, bool val) const {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        v.type         = LLCAPI_VAL_BOOL;
         v.i            = val ? 1 : 0;
         return mApi->setSetting(name, &v);
     }
 
-    HarnessStatus setInt(char const* name, int64_t val) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        v.type         = HARNESS_VAL_INT;
+    LLCAPIStatus setInt(char const* name, int64_t val) const {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        v.type         = LLCAPI_VAL_INT;
         v.i            = val;
         return mApi->setSetting(name, &v);
     }
 
-    HarnessStatus setFloat(char const* name, double val) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        v.type         = HARNESS_VAL_FLOAT;
+    LLCAPIStatus setFloat(char const* name, double val) const {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        v.type         = LLCAPI_VAL_FLOAT;
         v.f            = val;
         return mApi->setSetting(name, &v);
     }
 
-    HarnessStatus setEnum(char const* name, int64_t index) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        v.type         = HARNESS_VAL_ENUM;
+    LLCAPIStatus setEnum(char const* name, int64_t index) const {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        v.type         = LLCAPI_VAL_ENUM;
         v.i            = index;
         return mApi->setSetting(name, &v);
     }
 
-    HarnessStatus setString(char const* name, char const* val) const {
-        if (!*this) return HARNESS_E_MOD;
-        HarnessValue v = HARNESS_ZERO_INIT(HarnessValue);
-        v.type         = HARNESS_VAL_STRING;
+    LLCAPIStatus setString(char const* name, char const* val) const {
+        if (!*this) return LLCAPI_E_MOD;
+        LLCAPIValue v = LLCAPI_ZERO_INIT(LLCAPIValue);
+        v.type         = LLCAPI_VAL_STRING;
         v.text         = const_cast<char*>(val);
         return mApi->setSetting(name, &v);
     }
@@ -1144,7 +1144,7 @@ public:
         if (!*this) return out;
         mApi->readSettings(
             prefix,
-            [](void* u, HarnessSetting const* s) {
+            [](void* u, LLCAPISetting const* s) {
                 SettingSnapshot snap{};
                 snap.name    = s->name ? s->name : "";
                 snap.tab     = s->tab ? s->tab : "";
@@ -1170,21 +1170,21 @@ public:
     }
 
 private:
-    static void collectKey(void* user, HarnessKey const* k) {
+    static void collectKey(void* user, LLCAPIKey const* k) {
         static_cast<std::vector<KeySnapshot>*>(user)->push_back(
             {k->name ? k->name : "", k->label ? k->label : "", k->keys ? k->keys : "", k->conflicts, k->contexts}
         );
     }
 
-    void trackById(HarnessId id, std::shared_ptr<void>&& storage) {
+    void trackById(LLCAPIId id, std::shared_ptr<void>&& storage) {
         std::lock_guard lock(mOwnedMutex);
         mOwnedById.emplace(id, std::move(storage));
     }
 
-    HarnessApi const*                                    mApi{};
-    HarnessMod                                           mMod{};
+    LLCAPITable const*                                    mApi{};
+    LLCAPIMod                                           mMod{};
     std::mutex                                           mOwnedMutex;
-    std::unordered_map<HarnessId, std::shared_ptr<void>> mOwnedById;
+    std::unordered_map<LLCAPIId, std::shared_ptr<void>> mOwnedById;
     std::shared_ptr<void>                                mOwnedOnSave;
     uint64_t                                             mNextTaskToken{0};
     std::unordered_map<uint64_t, std::shared_ptr<void>>  mPendingTasks;
@@ -1241,8 +1241,8 @@ public:
         mAvailable.store(false, std::memory_order_release);
 
         mAddedSub = client.onScoped(
-            HARNESS_EVENT_SERVICE_ADDED,
-            [this](HarnessEvent const& ev, HarnessEventCtx*) {
+            LLCAPI_EVENT_SERVICE_ADDED,
+            [this](LLCAPIEvent const& ev, LLCAPIEventCtx*) {
                 if (ev.data && mName == static_cast<char const*>(ev.data)) {
                     uint32_t ver = 0;
                     if (mClient->getService<T>(mName.c_str(), mMinVersion, &ver)) {
@@ -1255,8 +1255,8 @@ public:
         );
 
         mRemovedSub = client.onScoped(
-            HARNESS_EVENT_SERVICE_REMOVED,
-            [this](HarnessEvent const& ev, HarnessEventCtx*) {
+            LLCAPI_EVENT_SERVICE_REMOVED,
+            [this](LLCAPIEvent const& ev, LLCAPIEventCtx*) {
                 if (ev.data && mName == static_cast<char const*>(ev.data)) {
                     if (mAvailable.exchange(false, std::memory_order_acq_rel) && mOnRemoved) {
                         mOnRemoved();
@@ -1328,8 +1328,8 @@ public:
         mLastRevision.store(0, std::memory_order_release);
 
         mChangedSub = client.onScoped(
-            HARNESS_EVENT_RESOURCE_CHANGED,
-            [this](HarnessEvent const& ev, HarnessEventCtx*) {
+            LLCAPI_EVENT_RESOURCE_CHANGED,
+            [this](LLCAPIEvent const& ev, LLCAPIEventCtx*) {
                 if (ev.data && mName == static_cast<char const*>(ev.data)) {
                     if (auto res = mClient->acquireResource(mName.c_str())) {
                         deliverIfNewer(std::move(res));
@@ -1339,8 +1339,8 @@ public:
         );
 
         mRemovedSub = client.onScoped(
-            HARNESS_EVENT_RESOURCE_REMOVED,
-            [this](HarnessEvent const& ev, HarnessEventCtx*) {
+            LLCAPI_EVENT_RESOURCE_REMOVED,
+            [this](LLCAPIEvent const& ev, LLCAPIEventCtx*) {
                 if (ev.data && mName == static_cast<char const*>(ev.data)) {
                     /* Another thread may have set it again before this news arrived. */
                     if (mClient->resourceRevision(mName.c_str()) != 0) return;
@@ -1388,4 +1388,4 @@ private:
     ScopedRegistration              mRemovedSub;
 };
 
-} // namespace harness
+} // namespace llcapi

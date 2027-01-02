@@ -6,7 +6,7 @@
 
 See the mods you have installed, change their settings and check for updates, without leaving Minecraft Bedrock. It looks and works like the [Mod Menu](https://github.com/TerraformersMC/ModMenu) of Java Edition.
 
-**Version 0.3.0** · **Author: Noyn** · **Minecraft Bedrock 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
+**Version 0.3.1** · **Author: Noyn** · **Minecraft Bedrock 1.26.60.05 (Windows x64)** · **LeviLamina 26.60.x**
 
 ![The mod list](assets/previews/list.png)
 
@@ -18,7 +18,7 @@ With [lip](https://github.com/LiteLDev/lip):
 lip install github.com/liNoyn/ModMenu
 ```
 
-By hand: close the game, download `ModMenu-0.3.0-windows-x64.zip` from [Releases](https://github.com/liNoyn/ModMenu/releases) and put the `ModMenu` folder into the `mods` folder of your game version.
+By hand: close the game, download `ModMenu-0.3.1-windows-x64.zip` from [Releases](https://github.com/liNoyn/ModMenu/releases) and put the `ModMenu` folder into the `mods` folder of your game version.
 
 To update, replace the files. Your settings are in `mods/ModMenu/config` and are not part of the ZIP.
 
@@ -42,7 +42,7 @@ Press **Mods** on the title screen or in the pause menu.
 
 The menu is available in English, Japanese and Simplified Chinese, and follows the language of the game. **Menu settings** at the bottom has the language, and an option to also show the keys, commands and folder of each mod.
 
-With [Harness](https://github.com/liNoyn/Harness) installed, the settings and keys that mods share there appear in ModMenu too, and keys used by more than one mod are marked. Harness is optional.
+With the [LeviLamina C API](https://github.com/liNoyn/LeviLamina-C-API) installed, the settings and keys that mods share there appear in ModMenu too, and keys used by more than one mod are marked. The LeviLamina C API is optional.
 
 ## If there is no Mods button
 

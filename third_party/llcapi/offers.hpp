@@ -1,21 +1,21 @@
 /* SPDX-License-Identifier: MIT
- * C++20 helper for harness/offers.h.
+ * C++20 helper for llcapi/offers.h.
  *
  * Provider:
- *     client.setResource("mymod:tex/textures/blocks/stone.png", HARNESS_TYPE_PNG, png);
- *     harness::publishOffer(client, "mymod:offer/block-textures", HARNESS_CONTRACT_BLOCK_TEXTURES,
+ *     client.setResource("mymod:tex/textures/blocks/stone.png", LLCAPI_TYPE_PNG, png);
+ *     llcapi::publishOffer(client, "mymod:offer/block-textures", LLCAPI_CONTRACT_BLOCK_TEXTURES,
  *                           "mymod:tex/", {"textures/blocks/stone.png"});
  *
  * Consumer:
- *     harness::OfferFinder finder;
- *     finder.start(client, HARNESS_CONTRACT_BLOCK_TEXTURES, [&] {
+ *     llcapi::OfferFinder finder;
+ *     finder.start(client, LLCAPI_CONTRACT_BLOCK_TEXTURES, [&] {
  *         for (auto const& [item, resource] : finder.resolve())
  *             if (auto png = client.acquireResource(resource.c_str())) use(item, png.asStringView());
  *     });
  */
 #pragma once
 
-#include "harness.hpp"
+#include "llcapi.hpp"
 #include "offers.h"
 
 #include <charconv>
@@ -29,7 +29,7 @@
 #include <string_view>
 #include <vector>
 
-namespace harness {
+namespace llcapi {
 
 struct Offer {
     std::string              name;
@@ -42,18 +42,18 @@ struct Offer {
 /* Reads the text of an offer; nullopt when it breaks the rules. */
 inline std::optional<Offer> parseOffer(std::string_view name, std::string_view text) {
     Offer              offer;
-    HarnessOfferReader reader{text.data(), text.data() + text.size()};
-    HarnessOfferLine   line{};
+    LLCAPIOfferReader reader{text.data(), text.data() + text.size()};
+    LLCAPIOfferLine   line{};
     offer.name = name;
-    while (Harness_NextOfferLine(&reader, &line)) {
+    while (LLCAPI_NextOfferLine(&reader, &line)) {
         std::string_view value(line.value, line.valueSize);
-        if (Harness_OfferKeyIs(&line, "prefix")) {
+        if (LLCAPI_OfferKeyIs(&line, "prefix")) {
             if (!offer.prefix.empty()) return std::nullopt;
             offer.prefix = value;
-        } else if (Harness_OfferKeyIs(&line, "priority")) {
+        } else if (LLCAPI_OfferKeyIs(&line, "priority")) {
             auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), offer.priority);
             if (error != std::errc{} || end != value.data() + value.size()) return std::nullopt;
-        } else if (Harness_OfferKeyIs(&line, "item")) {
+        } else if (LLCAPI_OfferKeyIs(&line, "item")) {
             offer.items.emplace_back(value);
         }
     }
@@ -64,7 +64,7 @@ inline std::optional<Offer> parseOffer(std::string_view name, std::string_view t
 }
 
 /* Creates or replaces an offer. The items must already be available. */
-inline HarnessStatus publishOffer(
+inline LLCAPIStatus publishOffer(
     Client const&                   client,
     char const*                     name,
     char const*                     contract,
@@ -74,10 +74,10 @@ inline HarnessStatus publishOffer(
 ) {
     std::string text = "prefix " + std::string(prefix) + "\npriority " + std::to_string(priority) + "\n";
     for (auto const& item : items) {
-        if (item.empty() || item.find_first_of("\r\n") != item.npos) return HARNESS_E_ARGUMENT;
+        if (item.empty() || item.find_first_of("\r\n") != item.npos) return LLCAPI_E_ARGUMENT;
         text += "item " + item + "\n";
     }
-    if (!parseOffer(name ? name : "", text)) return HARNESS_E_ARGUMENT;
+    if (!parseOffer(name ? name : "", text)) return LLCAPI_E_ARGUMENT;
     return client.setResource(name, contract, text);
 }
 
@@ -100,13 +100,13 @@ public:
         mStarted       = std::make_shared<int>();
         mContract      = std::move(contract);
         mOnChanged     = std::move(onChanged);
-        uint32_t flags = onMainThread ? HARNESS_SUB_ON_MAIN_THREAD : 0;
-        auto     check = [this](HarnessEvent const& event, HarnessEventCtx*) {
+        uint32_t flags = onMainThread ? LLCAPI_SUB_ON_MAIN_THREAD : 0;
+        auto     check = [this](LLCAPIEvent const& event, LLCAPIEventCtx*) {
             if (event.data && refresh(static_cast<char const*>(event.data)) && mOnChanged) mOnChanged();
         };
         /* Listen first, then look, so that nothing falls in between. */
-        mChanged = client.onScoped(HARNESS_EVENT_RESOURCE_CHANGED, check, 0, flags);
-        mRemoved = client.onScoped(HARNESS_EVENT_RESOURCE_REMOVED, check, 0, flags);
+        mChanged = client.onScoped(LLCAPI_EVENT_RESOURCE_CHANGED, check, 0, flags);
+        mRemoved = client.onScoped(LLCAPI_EVENT_RESOURCE_REMOVED, check, 0, flags);
         bool any = false;
         for (auto const& resource : client.readResources())
             if (resource.type == mContract) any |= refresh(resource.name);
@@ -180,4 +180,4 @@ private:
     ScopedRegistration           mRemoved;
 };
 
-} // namespace harness
+} // namespace llcapi

@@ -1,6 +1,6 @@
 add_rules("mode.release", "mode.debug")
 set_project("ModMenu")
-local menu_version = "0.3.0"
+local menu_version = "0.3.1"
 set_version(menu_version)
 add_defines('MODMENU_VERSION="' .. menu_version .. '"')
 set_languages("c++20")
@@ -44,7 +44,7 @@ target("Preview")
     set_default(false)
     set_kind("binary")
     add_files("tests/Preview.cpp", "src/Assets.cpp", "src/Ui.cpp", "src/Model.cpp", "src/Graphics.cpp", "src/PixelFont.cpp", "src/NativeBridge.cpp", "src/MenuDefinition.cpp", "src/I18n.cpp",
-              "src/Api.cpp", "src/Harness.cpp", "src/Keys.cpp", "src/Net.cpp", "src/Updates.cpp", "src/Images.cpp")
+              "src/Api.cpp", "src/LLCAPI.cpp", "src/Keys.cpp", "src/Net.cpp", "src/Updates.cpp", "src/Images.cpp")
     add_includedirs("include", "third_party")
     add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN", "UNICODE", "_UNICODE", "BE_PREVIEW")
     add_packages("imgui", "minhook", "nlohmann_json")
